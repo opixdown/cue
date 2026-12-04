@@ -2,16 +2,14 @@ import AppKit
 import SwiftUI
 
 enum ScrollMode: String, CaseIterable, Identifiable {
-    case steady   // glides at your tested pace, pauses when you go quiet
+    case steady   // Automatic: scrolls at the speed you set, talking or not
     case voice    // AI listening: follows the words you say
-    case manual   // you scroll it
 
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .steady: return "Steady pace"
+        case .steady: return "Automatic"
         case .voice: return "AI listening"
-        case .manual: return "Manual"
         }
     }
 }
@@ -88,7 +86,6 @@ final class PrompterModel: ObservableObject {
     @Published var mode: ScrollMode { didSet { save(mode.rawValue, "mode") } }
     @Published var wpm: Double { didSet { save(wpm, "wpm") } }
     @Published var paceTested: Bool { didSet { save(paceTested, "paceTested") } }
-    @Published var pauseOnSilence: Bool { didSet { save(pauseOnSilence, "pauseOnSilence") } }
     @Published var glowEnabled: Bool { didSet { save(glowEnabled, "glowEnabled") } }
     @Published var countdownEnabled: Bool { didSet { save(countdownEnabled, "countdownEnabled") } }
     @Published var hideFromCapture: Bool { didSet { save(hideFromCapture, "hideFromCapture") } }
@@ -115,7 +112,6 @@ final class PrompterModel: ObservableObject {
         mode = ScrollMode(rawValue: d.string(forKey: "mode") ?? "") ?? .steady
         wpm = num("wpm", num("autoWPM", 140))
         paceTested = bool("paceTested", false)
-        pauseOnSilence = bool("pauseOnSilence", true)
         glowEnabled = bool("glowEnabled", false)
         countdownEnabled = bool("countdownEnabled", true)
         hideFromCapture = bool("hideFromCapture", true)
@@ -148,7 +144,7 @@ final class PrompterModel: ObservableObject {
     var currentLine: Int { lineIndex(ofWord: position) }
     var progress: Double { words.isEmpty ? 0 : Double(position) / Double(words.count) }
     var isFinished: Bool { !words.isEmpty && position >= words.count }
-    var usesMic: Bool { mode == .voice || (mode == .steady && pauseOnSilence) }
+    var usesMic: Bool { mode == .voice }
 
     func lineIndex(ofWord w: Int) -> Int {
         guard !lines.isEmpty, !words.isEmpty else { return 0 }
@@ -161,7 +157,7 @@ final class PrompterModel: ObservableObject {
         return lo
     }
 
-    /// Fractional line for a fractional word position, so steady mode can glide between lines.
+    /// Fractional line for a fractional word position, so automatic mode can glide between lines.
     private func continuousLine(_ w: Double) -> Double {
         guard !lines.isEmpty else { return 0 }
         let li = lineIndex(ofWord: Int(w))
@@ -326,7 +322,7 @@ final class PrompterModel: ObservableObject {
 
     /// Called every frame: advances steady mode and eases the playhead toward where it should be.
     func tick(dt: Double) {
-        if isRunning, mode == .steady, !pauseOnSilence || speaking {
+        if isRunning, mode == .steady {
             wordPos = min(Double(words.count), wordPos + wpm / 60 * dt)
             commit(Int(wordPos))
         }
@@ -450,7 +446,7 @@ final class PrompterModel: ObservableObject {
     static let sampleScript = """
     Hi, this is Cue. It sits in your notch, right under the camera, so you can read and still look at the person you're talking to.
 
-    Press Control Option Space to start. The text scrolls at your reading speed and stops when you stop talking.
+    Press Control Option Space to start. The text scrolls at the speed you set. Control Option left and right arrows make it slower or faster.
 
     To set your speed, take the pace test in Settings. If you'd rather have Cue follow your words, turn on AI listening there.
 

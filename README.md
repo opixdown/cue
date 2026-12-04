@@ -13,11 +13,11 @@ eye contact.
 ## What it does
 
 - Shows your script under the notch. The words you've read go grey and the current one stays white.
-- Scrolls at your reading speed. A short pace test measures your words per minute, and by default
-  Cue stops when you stop talking.
-- AI listening (beta) follows the words you say, using Apple's on-device speech recognition. It's handy
-  but less reliable than steady scrolling, especially with names or a noisy room.
-- Manual mode, if you'd rather scroll yourself.
+- Two ways to scroll:
+  - Automatic keeps moving at the speed you set. A short pace test finds a good starting speed, and you
+    can nudge it with ⌃⌥← and ⌃⌥→ while you read.
+  - AI listening (beta) follows the words you say, using Apple's on-device speech recognition. It's
+    handy but less reliable, especially with names or a noisy room.
 - Keeps a list of scripts. Each one remembers where you stopped.
 - Lets someone help from their phone. More on that below.
 - Asks macOS to keep the prompter out of screen shares and recordings.
@@ -79,8 +79,7 @@ Hide Prompter at the top of the window. ⌃⌥H or starting to read brings it ba
 
 ## Privacy
 
-Audio stays on your Mac. In steady mode Cue only checks how loud the mic is, to tell when you've stopped
-talking. Scripts are saved in `~/Library/Application Support/Cue/scripts.json`. There's no analytics.
+Automatic mode doesn't touch the microphone. AI listening uses it, and the audio stays on your Mac. Scripts are saved in `~/Library/Application Support/Cue/scripts.json`. There's no analytics.
 
 ## Code
 

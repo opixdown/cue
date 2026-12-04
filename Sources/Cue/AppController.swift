@@ -157,10 +157,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             .store(in: &bag)
         // Changing mode mid-read swaps the audio setup without stopping.
-        Publishers.CombineLatest(model.$mode, model.$pauseOnSilence)
+        model.$mode
             .dropFirst()
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _, _ in self?.reconfigureAudio() }
+            .sink { [weak self] _ in self?.reconfigureAudio() }
             .store(in: &bag)
     }
 

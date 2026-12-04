@@ -215,7 +215,7 @@ function render(s) {
   movePos(s.position || 0);
   const pct = Math.round((s.progress || 0) * 100);
   $("percent").textContent = `${pct}%`;
-  const modes = { steady: `${s.wpm} wpm`, voice: s.pace ? `Following their voice, ${s.pace} wpm` : "Following their voice", manual: "They scroll by hand" };
+  const modes = { steady: `Automatic, ${s.wpm} wpm`, voice: s.pace ? `Following their voice, ${s.pace} wpm` : "Following their voice" };
   $("pace").textContent = modes[s.mode] || "";
   $("toggle").textContent = s.running || s.countdown ? "Pause" : "Start";
   const typed = $("noteText").value.trim();

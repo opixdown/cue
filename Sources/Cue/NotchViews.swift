@@ -200,12 +200,9 @@ struct PrompterView: View {
         guard model.isRunning else { return "Paused · ⌃⌥Space to start" }
         switch model.mode {
         case .steady:
-            if model.pauseOnSilence && !model.speaking { return "Steady · \(Int(model.wpm)) wpm · paused while you're quiet" }
-            return "Steady · \(Int(model.wpm)) wpm"
+            return "Automatic · \(Int(model.wpm)) wpm · ⌃⌥← → to change"
         case .voice:
             return "AI listening" + (model.paceWPM > 0 ? " · \(model.paceWPM) wpm" : "")
-        case .manual:
-            return "Manual · scroll here or use ⌃⌥↑ ↓"
         }
     }
 }

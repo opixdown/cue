@@ -66,7 +66,6 @@ struct MainView: View {
             PaceTestView { result in
                 model.wpm = Double(result)
                 model.paceTested = true
-                if model.mode == .manual { model.mode = .steady }
             }
         }
     }
@@ -180,9 +179,18 @@ struct ScriptTab: View {
                 Text("\(script?.wordCount ?? 0) words, about \(duration(words: script?.wordCount ?? 0, wpm: model.wpm))")
                     .foregroundStyle(.secondary)
                 Spacer()
+                if model.mode == .steady {
+                    Stepper("\(Int(model.wpm)) wpm",
+                            onIncrement: { model.adjustSpeed(by: 5) },
+                            onDecrement: { model.adjustSpeed(by: -5) })
+                        .monospacedDigit()
+                        .fixedSize()
+                        .help("Scrolling speed. ⌃⌥← and ⌃⌥→ change it while you read.")
+                }
                 Picker("Scrolling", selection: $model.mode) {
                     ForEach(ScrollMode.allCases) { Text($0.title).tag($0) }
                 }
+                .pickerStyle(.segmented)
                 .fixedSize()
             }
             .font(.callout)
@@ -371,14 +379,10 @@ struct SettingsTab: View {
 
             Section {
                 Picker("Mode", selection: $model.mode) {
-                    Text("Steady pace").tag(ScrollMode.steady)
+                    Text("Automatic").tag(ScrollMode.steady)
                     Text("AI listening (beta)").tag(ScrollMode.voice)
-                    Text("Manual").tag(ScrollMode.manual)
                 }
                 .pickerStyle(.radioGroup)
-                if model.mode == .steady {
-                    Toggle("Pause when I stop talking", isOn: $model.pauseOnSilence)
-                }
             } header: {
                 Text("Scrolling")
             } footer: {
@@ -430,11 +434,9 @@ struct SettingsTab: View {
     private var modeHelp: String {
         switch model.mode {
         case .steady:
-            return "Scrolls at the speed above. With pausing on, Cue listens only for whether you're talking. Nothing is recorded."
+            return "Scrolls at the speed above whether you're talking or not. ⌃⌥Space pauses it. The microphone isn't used."
         case .voice:
             return "Uses Apple's speech recognition on this Mac to follow your words. Works best in a quiet room and can lose its place with names or jargon."
-        case .manual:
-            return "Nothing moves on its own. Scroll over the prompter or use ⌃⌥↑ and ⌃⌥↓."
         }
     }
 }

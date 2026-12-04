@@ -44,7 +44,7 @@ final class SpeechTracker {
         }
     }
 
-    /// With `recognize` off, only the mic level is reported (used to pause when you go quiet).
+    /// With `recognize` off, only the mic level is reported.
     func start(recognize: Bool) throws {
         guard !isRunning else { return }
         recognizer = nil
