@@ -357,6 +357,26 @@ struct SettingsTab: View {
     @ObservedObject var ui: WindowState
 
     var body: some View {
+        VStack(spacing: 0) {
+            PrompterPreview(model: model)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+            Divider()
+            settingsForm
+        }
+    }
+
+    private func sliderRow(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+                           label: String) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Slider(value: value, in: range, step: step).frame(maxWidth: 260)
+                Text(label).monospacedDigit().frame(width: 64, alignment: .trailing)
+            }
+        }
+    }
+
+    private var settingsForm: some View {
         Form {
             Section {
                 LabeledContent("Speed") {
@@ -389,29 +409,59 @@ struct SettingsTab: View {
                 Text(modeHelp)
             }
 
+            Section("Text") {
+                Picker("Font", selection: $model.fontStyle) {
+                    ForEach(FontStyle.allCases) { style in
+                        Text(style.title).font(.system(.body, design: style.design)).tag(style)
+                    }
+                }
+                Picker("Weight", selection: $model.textWeight) {
+                    ForEach(TextWeight.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                sliderRow("Size", value: Binding(get: { Double(model.fontSize) }, set: { model.setFontSize(CGFloat($0)) }),
+                          in: 14...40, step: 1, label: "\(Int(model.fontSize)) pt")
+                sliderRow("Line spacing", value: $model.lineSpacing, in: 1.1...1.8, step: 0.05,
+                          label: String(format: "%.2f×", model.lineSpacing))
+            }
+
             Section("Prompter") {
-                LabeledContent("Text size") {
-                    HStack {
-                        Slider(value: Binding(get: { Double(model.fontSize) }, set: { model.setFontSize(CGFloat($0)) }),
-                               in: 14...40, step: 1)
-                            .frame(maxWidth: 260)
-                        Text("\(Int(model.fontSize)) pt").monospacedDigit().frame(width: 64, alignment: .trailing)
-                    }
-                }
-                LabeledContent("Width") {
-                    HStack {
-                        Slider(value: Binding(get: { Double(model.panelWidth) }, set: { model.setPanelWidth(CGFloat($0)) }),
-                               in: 400...960, step: 20)
-                            .frame(maxWidth: 260)
-                        Text("\(Int(model.panelWidth)) pt").monospacedDigit().frame(width: 64, alignment: .trailing)
-                    }
-                }
+                sliderRow("Width", value: Binding(get: { Double(model.panelWidth) }, set: { model.setPanelWidth(CGFloat($0)) }),
+                          in: 400...960, step: 20, label: "\(Int(model.panelWidth)) pt")
                 Stepper("Lines shown: \(model.visibleLines)",
                         value: Binding(get: { model.visibleLines }, set: { model.setVisibleLines($0) }), in: 2...6)
                 Toggle("Count down 3, 2, 1 before scrolling", isOn: $model.countdownEnabled)
-                Toggle("Soft glow while reading", isOn: $model.glowEnabled)
                 Toggle("Hide from screen sharing and recordings", isOn: $model.hideFromCapture)
                 Toggle("Make it smaller while a helper is connected", isOn: $model.shrinkForHelper)
+            }
+
+            Section {
+                Toggle("Glow around the prompter", isOn: $model.glowEnabled)
+                if model.glowEnabled {
+                    LabeledContent("Color") {
+                        HStack(spacing: 10) {
+                            ForEach(GlowColor.allCases) { c in
+                                Button { model.glowColor = c } label: {
+                                    Circle()
+                                        .fill(c.color)
+                                        .frame(width: 18, height: 18)
+                                        .overlay(Circle().stroke(Color.primary.opacity(0.25), lineWidth: 1))
+                                        .padding(3)
+                                        .overlay(Circle().stroke(Color.accentColor, lineWidth: model.glowColor == c ? 2 : 0))
+                                }
+                                .buttonStyle(.plain)
+                                .help(c.title)
+                                .accessibilityLabel(c.title)
+                            }
+                        }
+                    }
+                    sliderRow("Strength", value: $model.glowStrength, in: 0.2...1, step: 0.05,
+                              label: "\(Int(model.glowStrength * 100))%")
+                }
+            } header: {
+                Text("Glow")
+            } footer: {
+                Text("Shows while you're reading. With AI listening it gets brighter when you talk.")
             }
 
             Section("Keyboard shortcuts (work in any app)") {
@@ -447,7 +497,7 @@ struct PaceTestView: View {
     let onSave: (Int) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    private enum Phase: Equatable { case intro, countdown(Int), reading, result }
+    private enum Phase: Equatable { case intro, reading, result }
     @State private var phase: Phase = .intro
     @State private var started = Date()
     @State private var measured = 0
@@ -467,25 +517,19 @@ struct PaceTestView: View {
             switch phase {
             case .intro:
                 Text("Pace test").font(.title2.weight(.semibold))
-                Text("Read the passage on the next screen out loud, at the speed you'd use on a call. Press Done when you finish. Cue works out your words per minute and scrolls at that speed.")
+                Text("Press Begin and read the passage out loud right away, at the speed you'd use on a call. Press Done when you finish. Cue works out your words per minute and scrolls at that speed.")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 HStack {
                     Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Begin") { runCountdown(3) }.keyboardShortcut(.defaultAction)
+                    Button("Begin") {
+                        started = Date()
+                        phase = .reading
+                    }
+                    .keyboardShortcut(.defaultAction)
                 }
-
-            case .countdown(let n):
-                Spacer()
-                Text("\(n)")
-                    .font(.system(size: 64, weight: .semibold).monospacedDigit())
-                    .frame(maxWidth: .infinity)
-                Text("Start reading when the text appears.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                Spacer()
 
             case .reading:
                 HStack {
@@ -508,7 +552,7 @@ struct PaceTestView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
                 Spacer(minLength: 0)
                 HStack {
-                    Button("Start Over") { runCountdown(3) }
+                    Button("Start Over") { started = Date(); phase = .reading }
                     Spacer()
                     Button("Done") { finish() }
                         .keyboardShortcut(.space, modifiers: [])
@@ -534,7 +578,7 @@ struct PaceTestView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 HStack {
-                    Button("Try Again") { runCountdown(3) }
+                    Button("Try Again") { started = Date(); phase = .reading }
                     Spacer()
                     Button("Use \(Int(chosen)) wpm") {
                         onSave(Int(chosen))
@@ -553,19 +597,6 @@ struct PaceTestView: View {
         case ..<115: return "That's on the slow, careful side, which suits big rooms and detailed explanations."
         case 115..<165: return "That's a normal conversational speed. It should feel natural on calls."
         default: return "That's quick. If you stumble while reading, bring the speed down a little."
-        }
-    }
-
-    private func runCountdown(_ n: Int) {
-        phase = .countdown(n)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            guard phase == .countdown(n) else { return }
-            if n > 1 {
-                runCountdown(n - 1)
-            } else {
-                started = Date()
-                phase = .reading
-            }
         }
     }
 

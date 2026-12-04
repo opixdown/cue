@@ -56,17 +56,19 @@ struct NotchShape: Shape {
     }
 }
 
-/// An optional soft white rim while reading. Off by default.
+/// An optional soft rim while reading. Off by default. With AI listening it brightens as you speak.
 struct GlowLayer: View {
     let shape: NotchShape
     let active: Bool
+    var color: Color = .white
+    var strength: Double = 0.6
     @ObservedObject var meter: LevelMeter
 
     var body: some View {
-        let strength = 0.35 + 0.4 * Double(meter.level)
-        shape.stroke(Color.white.opacity(0.5), lineWidth: 6)
+        let level = strength * (0.75 + 0.25 * Double(meter.level))
+        shape.stroke(color.opacity(0.9), lineWidth: 6)
             .blur(radius: 14)
-            .opacity(active ? strength : 0)
+            .opacity(active ? level : 0)
             .animation(.easeOut(duration: 0.3), value: active)
             .allowsHitTesting(false)
     }
@@ -110,6 +112,8 @@ struct PrompterView: View {
         ZStack(alignment: .topLeading) {
             GlowLayer(shape: shape,
                       active: model.glowEnabled && (model.isRunning || model.countdown != nil),
+                      color: model.glowColor.color,
+                      strength: model.glowStrength,
                       meter: meter)
             shape.fill(Color.black)
 
@@ -224,7 +228,7 @@ struct ScriptLines: View {
             if first <= last {
                 ForEach(first...last, id: \.self) { i in
                     Text(model.attributed(line: i, current: current))
-                        .font(.system(size: model.textSize, weight: .semibold))
+                        .font(model.prompterFont(size: model.textSize))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: lh)
@@ -236,12 +240,23 @@ struct ScriptLines: View {
         .offset(y: -CGFloat(top - Double(first)) * lh)
         .frame(height: model.textAreaHeight, alignment: .top)
         .clipped()
-        .mask(
-            LinearGradient(stops: [
-                .init(color: .black, location: 0),
-                .init(color: .black, location: 0.55),
-                .init(color: .black.opacity(0.2), location: 1),
-            ], startPoint: .top, endPoint: .bottom))
+        .mask(EdgeFade(lines: model.visibleLines))
+    }
+}
+
+/// Fades the partial lines that peek in at the top and bottom while the text scrolls,
+/// and leaves the whole lines in between alone.
+struct EdgeFade: View {
+    let lines: Int
+
+    var body: some View {
+        let edge = 0.35 / Double(max(1, lines))
+        LinearGradient(stops: [
+            .init(color: .clear, location: 0),
+            .init(color: .black, location: edge),
+            .init(color: .black, location: 1 - edge),
+            .init(color: .clear, location: 1),
+        ], startPoint: .top, endPoint: .bottom)
     }
 }
 

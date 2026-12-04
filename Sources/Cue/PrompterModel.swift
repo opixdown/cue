@@ -14,6 +14,73 @@ enum ScrollMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Typeface for the prompter text.
+enum FontStyle: String, CaseIterable, Identifiable {
+    case standard, rounded, serif, mono
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .standard: return "Default"
+        case .rounded: return "Rounded"
+        case .serif: return "Serif"
+        case .mono: return "Monospaced"
+        }
+    }
+    var design: Font.Design {
+        switch self {
+        case .standard: return .default
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .mono: return .monospaced
+        }
+    }
+    var nsDesign: NSFontDescriptor.SystemDesign {
+        switch self {
+        case .standard: return .default
+        case .rounded: return .rounded
+        case .serif: return .serif
+        case .mono: return .monospaced
+        }
+    }
+}
+
+enum TextWeight: String, CaseIterable, Identifiable {
+    case regular, medium, semibold, bold
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var weight: Font.Weight {
+        switch self {
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        }
+    }
+    var nsWeight: NSFont.Weight {
+        switch self {
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        }
+    }
+}
+
+enum GlowColor: String, CaseIterable, Identifiable {
+    case white, blue, green, purple, pink
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var color: Color {
+        switch self {
+        case .white: return .white
+        case .blue: return Color(red: 0.35, green: 0.62, blue: 1)
+        case .green: return Color(red: 0.35, green: 0.9, blue: 0.6)
+        case .purple: return Color(red: 0.7, green: 0.5, blue: 1)
+        case .pink: return Color(red: 1, green: 0.5, blue: 0.75)
+        }
+    }
+}
+
 struct HelperNote: Identifiable, Equatable {
     let id = UUID()
     var from: String
@@ -87,6 +154,11 @@ final class PrompterModel: ObservableObject {
     @Published var wpm: Double { didSet { save(wpm, "wpm") } }
     @Published var paceTested: Bool { didSet { save(paceTested, "paceTested") } }
     @Published var glowEnabled: Bool { didSet { save(glowEnabled, "glowEnabled") } }
+    @Published var glowColor: GlowColor { didSet { save(glowColor.rawValue, "glowColor") } }
+    @Published var glowStrength: Double { didSet { save(glowStrength, "glowStrength") } }
+    @Published var fontStyle: FontStyle { didSet { save(fontStyle.rawValue, "fontStyle"); rewrap() } }
+    @Published var textWeight: TextWeight { didSet { save(textWeight.rawValue, "textWeight"); rewrap() } }
+    @Published var lineSpacing: Double { didSet { save(lineSpacing, "lineSpacing"); layoutVersion += 1 } }
     @Published var countdownEnabled: Bool { didSet { save(countdownEnabled, "countdownEnabled") } }
     @Published var hideFromCapture: Bool { didSet { save(hideFromCapture, "hideFromCapture") } }
     @Published var shrinkForHelper: Bool { didSet { save(shrinkForHelper, "shrinkForHelper"); rewrap() } }
@@ -113,7 +185,12 @@ final class PrompterModel: ObservableObject {
         wpm = num("wpm", num("autoWPM", 140))
         paceTested = bool("paceTested", false)
         glowEnabled = bool("glowEnabled", false)
-        countdownEnabled = bool("countdownEnabled", true)
+        glowColor = GlowColor(rawValue: d.string(forKey: "glowColor") ?? "") ?? .white
+        glowStrength = num("glowStrength", 0.6)
+        fontStyle = FontStyle(rawValue: d.string(forKey: "fontStyle") ?? "") ?? .standard
+        textWeight = TextWeight(rawValue: d.string(forKey: "textWeight") ?? "") ?? .semibold
+        lineSpacing = num("lineSpacing", 1.32)
+        countdownEnabled = bool("countdownEnabled", false)
         hideFromCapture = bool("hideFromCapture", true)
         shrinkForHelper = bool("shrinkForHelper", true)
         fontSize = num("fontSize", 20)
@@ -131,7 +208,36 @@ final class PrompterModel: ObservableObject {
     var scriptWidth: CGFloat { helperLayout ? max(360, (panelWidth * 0.72).rounded()) : panelWidth }
     var noteShowing: Bool { liveNote != nil && !noteHidden }
 
-    var lineHeight: CGFloat { ceil(textSize * 1.32) }
+    var lineHeight: CGFloat { ceil(textSize * lineSpacing) }
+
+    func prompterFont(size: CGFloat) -> Font { .system(size: size, weight: textWeight.weight, design: fontStyle.design) }
+
+    func prompterNSFont(size: CGFloat) -> NSFont {
+        let base = NSFont.systemFont(ofSize: size, weight: textWeight.nsWeight)
+        guard let descriptor = base.fontDescriptor.withDesign(fontStyle.nsDesign) else { return base }
+        return NSFont(descriptor: descriptor, size: size) ?? base
+    }
+
+    /// Breaks words into lines that fit `maxWidth`. A paragraph always starts a new line.
+    func wrap(_ words: [String], paragraphStarts: Set<Int>, size: CGFloat, maxWidth: CGFloat) -> [Range<Int>] {
+        let attrs: [NSAttributedString.Key: Any] = [.font: prompterNSFont(size: size)]
+        let space = (" " as NSString).size(withAttributes: attrs).width
+        var result: [Range<Int>] = []
+        var start = 0
+        var x: CGFloat = 0
+        for i in words.indices {
+            let ww = (words[i] as NSString).size(withAttributes: attrs).width
+            if i > start && (paragraphStarts.contains(i) || x + space + ww > maxWidth) {
+                result.append(start..<i)
+                start = i
+                x = ww
+            } else {
+                x += (i > start ? space : 0) + ww
+            }
+        }
+        if start < words.count { result.append(start..<words.count) }
+        return result
+    }
     var textAreaHeight: CGFloat { lineHeight * CGFloat(visibleLines) }
     var noteColumnWidth: CGFloat {
         guard noteShowing else { return 0 }
@@ -260,24 +366,7 @@ final class PrompterModel: ObservableObject {
     }
 
     private func rewrap() {
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: textSize, weight: .semibold)]
-        let maxWidth = scriptWidth - 2 * Layout.hPad - 4
-        let space = (" " as NSString).size(withAttributes: attrs).width
-        var result: [Range<Int>] = []
-        var start = 0
-        var x: CGFloat = 0
-        for i in words.indices {
-            let ww = (words[i] as NSString).size(withAttributes: attrs).width
-            if i > start && (paragraphStarts.contains(i) || x + space + ww > maxWidth) {
-                result.append(start..<i)
-                start = i
-                x = ww
-            } else {
-                x += (i > start ? space : 0) + ww
-            }
-        }
-        if start < words.count { result.append(start..<words.count) }
-        lines = result
+        lines = wrap(words, paragraphStarts: paragraphStarts, size: textSize, maxWidth: scriptWidth - 2 * Layout.hPad - 4)
         layoutVersion += 1
     }
 

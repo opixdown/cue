@@ -18,6 +18,8 @@ eye contact.
     can nudge it with ⌃⌥← and ⌃⌥→ while you read.
   - AI listening (beta) follows the words you say, using Apple's on-device speech recognition. It's
     handy but less reliable, especially with names or a noisy room.
+- Lets you pick the font, weight, size, line spacing and an optional glow in a few colors. A live
+  preview at the top of Settings scrolls while you change them.
 - Keeps a list of scripts. Each one remembers where you stopped.
 - Lets someone help from their phone. More on that below.
 - Asks macOS to keep the prompter out of screen shares and recordings.
@@ -74,6 +76,8 @@ You can also scroll with two fingers over the prompter. The small × in its corn
 Hide Prompter at the top of the window. ⌃⌥H or starting to read brings it back.
 
 ## Settings
+
+The preview at the top runs on its own at your current speed, so you can see a change before you use it.
 
 <p align="center"><img src="docs/settings.png" width="760" alt="Cue settings"></p>
 
