@@ -4,30 +4,49 @@
 
 <p align="center">A small teleprompter that sits in the MacBook notch, right under the camera.</p>
 
+<p align="center"><img src="docs/prompter.png" width="620" alt="The prompter under the notch"></p>
+
 When you read notes on a call, your eyes go wherever the notes are and people notice. Cue puts the text
-just below the camera, in a black strip that extends down from the notch, so reading looks a lot more like
+just below the camera, in a black strip that hangs down from the notch, so reading looks a lot more like
 eye contact.
 
 ## What it does
 
-- Shows your script under the notch. The current line is bright and the lines you've read fade out.
-- Scrolls at your reading speed. A short pace test measures your words per minute. By default Cue also
-  pauses when you stop talking.
+- Shows your script under the notch. The words you've read go grey and the current one stays white.
+- Scrolls at your reading speed. A short pace test measures your words per minute, and by default
+  Cue stops when you stop talking.
 - AI listening (beta) follows the words you say, using Apple's on-device speech recognition. It's handy
-  but less reliable than steady scrolling, especially with names or background noise.
+  but less reliable than steady scrolling, especially with names or a noisy room.
 - Manual mode, if you'd rather scroll yourself.
 - Keeps a list of scripts. Each one remembers where you stopped.
-- Lets someone else help from their phone. They open a link and type a 6 character code. Their phone
-  shows your script and follows along as you read. If they scroll it, your prompter scrolls with them.
-  Whatever they type shows up next to your text while they're typing, and the prompter gets a bit
-  smaller to make room.
+- Lets someone help from their phone. More on that below.
 - Asks macOS to keep the prompter out of screen shares and recordings.
+
+<p align="center"><img src="docs/window.png" width="760" alt="The Cue window with a script open"></p>
+
+## Helper sessions
+
+A friend or producer can follow along on their phone while you read.
+
+Open the Helper tab and click Start Session. They scan the QR code or open the link, then type the
+6 character code. You both need to be on the same Wi-Fi.
+
+- Their phone shows your whole script and scrolls along as you read. If they scroll it, your prompter
+  moves to the same spot.
+- Whatever they type shows up next to your script while they're typing. Clear takes it away.
+- While someone is connected, the prompter gets a bit smaller to make room for their note.
+- They can also start and pause, change the speed or swap the script.
+
+<p align="center"><img src="docs/helper-note.png" width="660" alt="A helper's note next to the script"></p>
+
+Cue serves the helper page itself, so nothing goes through a server and nobody needs an account. Every
+request has to carry the code, and New Code disconnects everyone.
 
 ## Install
 
-macOS 14 or later. It works on any Mac, but it's made for the ones with a notch.
+macOS 14 or later. It runs on any Mac but it's made for the ones with a notch.
 
-Build it yourself with the Xcode Command Line Tools (`xcode-select --install`):
+Build it with the Xcode Command Line Tools (`xcode-select --install`):
 
 ```sh
 git clone https://github.com/opixdown/cue.git
@@ -35,7 +54,7 @@ cd cue
 ./build.sh --run
 ```
 
-The app ends up in `build/Cue.app`. Move it to Applications if you want to keep it.
+The app ends up in `build/Cue.app`. Drag it to Applications if you want to keep it.
 
 ## Shortcuts
 
@@ -51,17 +70,12 @@ These work from any app, so you can stay in Zoom, Meet or OBS.
 | ⌃⌥H | Hide or show the prompter |
 | ⌃⌥E | Open the Cue window |
 
-You can also scroll with two fingers over the prompter. The small × in its corner hides it, and so does Hide Prompter at the top of the Cue window. Either way, ⌃⌥H or starting to read brings it back.
+You can also scroll with two fingers over the prompter. The small × in its corner hides it, and so does
+Hide Prompter at the top of the window. ⌃⌥H or starting to read brings it back.
 
-## Helper sessions
+## Settings
 
-Open the Helper tab and click Start Session. The other person scans the QR code (or opens the link) and
-types the code. They need to be on the same Wi-Fi.
-
-Cue serves the helper page itself, so nothing passes through a server and there's no account. Every
-request has to include the code, and New Code disconnects everyone.
-
-`Cue --share` starts a session without opening the window and prints the link.
+<p align="center"><img src="docs/settings.png" width="760" alt="Cue settings"></p>
 
 ## Privacy
 
@@ -80,6 +94,8 @@ talking. Scripts are saved in `~/Library/Application Support/Cue/scripts.json`. 
 | `RemoteServer.swift` | Local HTTP server for helper sessions |
 | `Resources/remote.html` | The helper page |
 | `Tools/make-icon.swift` | Draws the app icon |
+
+`Cue --share` starts a helper session without opening the window and prints the link.
 
 ## Not done yet
 

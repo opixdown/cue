@@ -82,6 +82,8 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { store.selectedID }, set: { id in
+            // The list also sets this when it first appears; only a real change should switch tabs.
+            guard let id, id != store.selectedID else { return }
             store.selectedID = id
             ui.tab = .script
         })) {

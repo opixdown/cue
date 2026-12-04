@@ -330,8 +330,9 @@ final class PrompterModel: ObservableObject {
             wordPos = min(Double(words.count), wordPos + wpm / 60 * dt)
             commit(Int(wordPos))
         }
-        // Steady mode glides continuously; the reading line sits a little below the top edge.
-        let target = mode == .steady
+        // While reading in steady mode it glides continuously, with the reading line a little below
+        // the top edge. Paused, it rests on whole lines so no half line peeks out at the bottom.
+        let target = mode == .steady && (isRunning || countdown != nil)
             ? max(0, continuousLine(wordPos) - 0.3)
             : Double(currentLine)
         let diff = target - playhead.line

@@ -363,6 +363,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.center()
             window.setFrameAutosaveName("CueMain")
             mainWindow = window
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            // Don't start with the title field focused and its text selected.
+            DispatchQueue.main.async { window.makeFirstResponder(nil) }
+            return
         }
         NSApp.activate(ignoringOtherApps: true)
         mainWindow?.makeKeyAndOrderFront(nil)

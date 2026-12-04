@@ -275,7 +275,7 @@ struct NotesColumn: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color.white)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Color.clear.frame(height: 1).id("end")
+                            .id("end")
                     }
                     .onChange(of: note.text) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 }
