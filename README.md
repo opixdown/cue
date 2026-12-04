@@ -17,8 +17,10 @@ eye contact.
   but less reliable than steady scrolling, especially with names or background noise.
 - Manual mode, if you'd rather scroll yourself.
 - Keeps a list of scripts. Each one remembers where you stopped.
-- Lets someone else help from their phone. They open a link, type a 6 character code, and can send you
-  notes, swap the script or start and pause. Notes show up in a column next to your text.
+- Lets someone else help from their phone. They open a link and type a 6 character code. Their phone
+  shows your script and follows along as you read. If they scroll it, your prompter scrolls with them.
+  Whatever they type shows up next to your text while they're typing, and the prompter gets a bit
+  smaller to make room.
 - Asks macOS to keep the prompter out of screen shares and recordings.
 
 ## Install
@@ -45,7 +47,7 @@ These work from any app, so you can stay in Zoom, Meet or OBS.
 | ⌃⌥R | Back to the top |
 | ⌃⌥↑ / ⌃⌥↓ | Previous or next line |
 | ⌃⌥← / ⌃⌥→ | 5 wpm slower or faster |
-| ⌃⌥X | Hide helper notes |
+| ⌃⌥X | Hide the helper's note |
 | ⌃⌥H | Hide or show the prompter |
 | ⌃⌥E | Open the Cue window |
 

@@ -102,7 +102,7 @@ struct PrompterView: View {
     private var shape: NotchShape {
         NotchShape(tabWidth: model.notch.hasNotch ? model.notch.width : 0,
                    tabHeight: model.notch.height,
-                   tabCenter: model.panelWidth / 2)
+                   tabCenter: model.scriptWidth / 2)
     }
 
     var body: some View {
@@ -127,15 +127,15 @@ struct PrompterView: View {
                         .padding(.horizontal, PrompterModel.Layout.hPad)
                         .padding(.bottom, PrompterModel.Layout.bottomPad)
                 }
-                .frame(width: model.panelWidth)
+                .frame(width: model.scriptWidth)
                 .overlay(alignment: .topTrailing) {
                     CloseButton(action: onHide)
                         .padding(.top, model.notch.height + 4)
                         .padding(.trailing, 4)
                 }
 
-                if showingNotes, let note = model.notes.first {
-                    NotesColumn(note: note, earlier: model.notes.count - 1, topInset: model.notch.height)
+                if showingNotes, let note = model.liveNote {
+                    NotesColumn(note: note, earlier: model.notes.count, topInset: model.notch.height)
                         .frame(width: model.noteColumnWidth)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -146,7 +146,8 @@ struct PrompterView: View {
         .padding(.horizontal, PrompterModel.Layout.glow)
         .padding(.bottom, PrompterModel.Layout.glow)
         .animation(.spring(duration: 0.3), value: model.countdown)
-        .animation(.easeOut(duration: 0.2), value: model.notes.first?.id)
+        .animation(.easeOut(duration: 0.2), value: model.liveNote?.id)
+        .animation(.easeOut(duration: 0.25), value: model.helperLayout)
         .onHover { hovering = $0 }
     }
 
@@ -226,7 +227,7 @@ struct ScriptLines: View {
             if first <= last {
                 ForEach(first...last, id: \.self) { i in
                     Text(model.attributed(line: i, current: current))
-                        .font(.system(size: model.fontSize, weight: .semibold))
+                        .font(.system(size: model.textSize, weight: .semibold))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: lh)
@@ -267,14 +268,19 @@ struct NotesColumn: View {
                 .font(.system(size: 9.5, weight: .bold))
                 .foregroundStyle(Notch.secondary)
                 .lineLimit(1)
-                ScrollView(showsIndicators: false) {
-                    Text(note.text)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // Follows the end of the note as the helper keeps typing.
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        Text(note.text)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Color.clear.frame(height: 1).id("end")
+                    }
+                    .onChange(of: note.text) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
                 }
                 HStack {
-                    if earlier > 0 { Text("+\(earlier) earlier") }
+                    if earlier > 0 { Text("\(earlier) earlier") }
                     Spacer(minLength: 0)
                     Text("⌃⌥X to hide")
                 }
@@ -287,7 +293,6 @@ struct NotesColumn: View {
             .padding(.top, topInset + PrompterModel.Layout.topGap)
             .padding(.bottom, PrompterModel.Layout.bottomPad)
         }
-        .id(note.id)
     }
 }
 

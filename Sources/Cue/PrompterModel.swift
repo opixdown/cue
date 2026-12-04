@@ -18,9 +18,9 @@ enum ScrollMode: String, CaseIterable, Identifiable {
 
 struct HelperNote: Identifiable, Equatable {
     let id = UUID()
-    let from: String
-    let text: String
-    let date: Date
+    var from: String
+    var text: String
+    var date: Date
 }
 
 struct NotchGeometry: Equatable {
@@ -58,6 +58,7 @@ final class PrompterModel: ObservableObject {
         static let bottomPad: CGFloat = 8
         static let glow: CGFloat = 28          // room around the panel for the glow to spill into
         static let noteColumn: CGFloat = 230
+        static let compactNoteColumn: CGFloat = 210
     }
 
     let playhead = Playhead()
@@ -73,10 +74,15 @@ final class PrompterModel: ObservableObject {
     @Published var speaking = false
     @Published var message: String?
     @Published var countdown: Int?
-    @Published var helpers = 0
+    @Published var helpers = 0 {
+        didSet { if (oldValue > 0) != (helpers > 0) { rewrap() } }
+    }
     @Published var prompterVisible = true
+    /// What the helper is typing right now. It updates live and shows beside the script.
+    @Published private(set) var liveNote: HelperNote?
+    /// Earlier notes, newest first.
     @Published private(set) var notes: [HelperNote] = []
-    @Published private(set) var notesVisible = false
+    @Published private(set) var noteHidden = false
 
     // Settings, saved as you change them.
     @Published var mode: ScrollMode { didSet { save(mode.rawValue, "mode") } }
@@ -86,6 +92,7 @@ final class PrompterModel: ObservableObject {
     @Published var glowEnabled: Bool { didSet { save(glowEnabled, "glowEnabled") } }
     @Published var countdownEnabled: Bool { didSet { save(countdownEnabled, "countdownEnabled") } }
     @Published var hideFromCapture: Bool { didSet { save(hideFromCapture, "hideFromCapture") } }
+    @Published var shrinkForHelper: Bool { didSet { save(shrinkForHelper, "shrinkForHelper"); rewrap() } }
     @Published private(set) var fontSize: CGFloat
     @Published private(set) var panelWidth: CGFloat
     @Published private(set) var visibleLines: Int
@@ -112,6 +119,7 @@ final class PrompterModel: ObservableObject {
         glowEnabled = bool("glowEnabled", false)
         countdownEnabled = bool("countdownEnabled", true)
         hideFromCapture = bool("hideFromCapture", true)
+        shrinkForHelper = bool("shrinkForHelper", true)
         fontSize = num("fontSize", 20)
         panelWidth = num("panelWidth", 560)
         visibleLines = Int(num("visibleLines", 3))
@@ -121,10 +129,19 @@ final class PrompterModel: ObservableObject {
 
     // MARK: Layout
 
-    var lineHeight: CGFloat { ceil(fontSize * 1.32) }
+    /// While a helper is connected the script column gets smaller to make room for their notes.
+    var helperLayout: Bool { shrinkForHelper && helpers > 0 }
+    var textSize: CGFloat { helperLayout ? (fontSize * 0.85).rounded() : fontSize }
+    var scriptWidth: CGFloat { helperLayout ? max(360, (panelWidth * 0.72).rounded()) : panelWidth }
+    var noteShowing: Bool { liveNote != nil && !noteHidden }
+
+    var lineHeight: CGFloat { ceil(textSize * 1.32) }
     var textAreaHeight: CGFloat { lineHeight * CGFloat(visibleLines) }
-    var noteColumnWidth: CGFloat { notesVisible && !notes.isEmpty ? Layout.noteColumn : 0 }
-    var shapeWidth: CGFloat { panelWidth + noteColumnWidth }
+    var noteColumnWidth: CGFloat {
+        guard noteShowing else { return 0 }
+        return helperLayout ? Layout.compactNoteColumn : Layout.noteColumn
+    }
+    var shapeWidth: CGFloat { scriptWidth + noteColumnWidth }
     var panelHeight: CGFloat {
         notch.height + Layout.topGap + textAreaHeight + Layout.statusRow + Layout.bottomPad
     }
@@ -247,8 +264,8 @@ final class PrompterModel: ObservableObject {
     }
 
     private func rewrap() {
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: fontSize, weight: .semibold)]
-        let maxWidth = panelWidth - 2 * Layout.hPad - 4
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: textSize, weight: .semibold)]
+        let maxWidth = scriptWidth - 2 * Layout.hPad - 4
         let space = (" " as NSString).size(withAttributes: attrs).width
         var result: [Range<Int>] = []
         var start = 0
@@ -293,6 +310,12 @@ final class PrompterModel: ObservableObject {
         setPosition(lines[i].lowerBound)
     }
 
+    /// A helper scrolled their copy of the script to this word.
+    func seek(toWord w: Int) {
+        paceSamples.removeAll()
+        setPosition(w)
+    }
+
     func moveLines(by delta: Int) { jump(toLine: max(0, min(lines.count - 1, currentLine + delta))) }
 
     func restart() {
@@ -322,32 +345,54 @@ final class PrompterModel: ObservableObject {
 
     // MARK: Helper notes
 
-    func addNote(_ text: String, from: String) {
+    /// Called as the helper types. Empty text clears the note and files it under earlier notes.
+    func setLiveNote(_ text: String, from: String) {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
-        let name = from.trimmingCharacters(in: .whitespacesAndNewlines)
-        notes.insert(HelperNote(from: name.isEmpty ? "Helper" : String(name.prefix(24)), text: body, date: Date()), at: 0)
-        if notes.count > 100 { notes.removeLast(notes.count - 100) }
-        setNotesVisible(true)
+        let trimmedName = from.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmedName.isEmpty ? "Helper" : String(trimmedName.prefix(24))
+        if body.isEmpty {
+            guard liveNote != nil else { return }
+            archiveLiveNote()
+            liveNote = nil
+            layoutVersion += 1
+        } else if var note = liveNote {
+            note.text = body
+            note.from = name
+            note.date = Date()
+            liveNote = note
+        } else {
+            liveNote = HelperNote(from: name, text: body, date: Date())
+            noteHidden = false
+            layoutVersion += 1
+        }
     }
 
-    func setNotesVisible(_ visible: Bool) {
-        let v = visible && !notes.isEmpty
-        guard v != notesVisible else { return }
-        notesVisible = v
+    private func archiveLiveNote() {
+        guard let note = liveNote else { return }
+        notes.insert(note, at: 0)
+        if notes.count > 100 { notes.removeLast(notes.count - 100) }
+    }
+
+    func setNoteHidden(_ hidden: Bool) {
+        guard hidden != noteHidden else { return }
+        noteHidden = hidden
         layoutVersion += 1
     }
 
-    /// Brings an older note back to the top of the notch column.
+    /// Puts an earlier note back beside the script.
     func resurface(_ note: HelperNote) {
+        archiveLiveNote()
         notes.removeAll { $0.id == note.id }
-        notes.insert(HelperNote(from: note.from, text: note.text, date: note.date), at: 0)
-        setNotesVisible(true)
+        liveNote = note
+        noteHidden = false
+        layoutVersion += 1
     }
 
     func clearNotes() {
+        liveNote = nil
         notes.removeAll()
-        setNotesVisible(false)
+        noteHidden = false
+        layoutVersion += 1
     }
 
     private func lineText(_ i: Int) -> String {
@@ -372,7 +417,7 @@ final class PrompterModel: ObservableObject {
             "next": lineText(line + 1),
             "pace": paceWPM,
             "speaking": speaking,
-            "note": notesVisible ? (notes.first?.text ?? "") : "",
+            "note": noteShowing ? (liveNote?.text ?? "") : "",
             "helpers": helpers,
         ]
     }

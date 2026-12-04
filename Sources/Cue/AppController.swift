@@ -298,7 +298,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // Steady mode changes position many times a second; send helpers a few updates a second.
         model.objectWillChange
-            .throttle(for: .milliseconds(200), scheduler: RunLoop.main, latest: true)
+            .throttle(for: .milliseconds(120), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.remote.broadcastState() }
             }
@@ -325,10 +325,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 store.update(store.selectedID, text: text)
                 model.setScript(text, position: 0)
             }
-        case "note":
-            model.addNote(command["text"] as? String ?? "", from: command["from"] as? String ?? "Helper")
-            showPanel()
-        case "clearNote": model.setNotesVisible(false)
+        case "live", "note":
+            let isNew = model.liveNote == nil
+            model.setLiveNote(command["text"] as? String ?? "", from: command["from"] as? String ?? "Helper")
+            if isNew && model.liveNote != nil && !model.prompterVisible { showPanel() }
+        case "clearNote": model.setLiveNote("", from: "")
+        case "seek":
+            if let word = command["word"] as? Int { model.seek(toWord: word) }
         default: break // "ping" and unknown actions
         }
     }
@@ -375,7 +378,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let w = model.shapeWidth + 2 * m
         let h = model.panelHeight + m
         // The script column stays centered under the camera; notes grow to the right.
-        let frame = NSRect(x: screen.frame.midX - model.panelWidth / 2 - m, y: screen.frame.maxY - h, width: w, height: h)
+        let frame = NSRect(x: screen.frame.midX - model.scriptWidth / 2 - m, y: screen.frame.maxY - h, width: w, height: h)
         guard frame != panel.frame else { return }
         panel.setFrame(frame, display: true)
     }
@@ -448,7 +451,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         HotKeys.register(kVK_RightArrow) { [weak self] in self?.model.adjustSpeed(by: 5) }
         HotKeys.register(kVK_ANSI_E) { [weak self] in self?.showMainWindow() }
         HotKeys.register(kVK_ANSI_H) { [weak self] in self?.togglePanel() }
-        HotKeys.register(kVK_ANSI_X) { [weak self] in self?.model.setNotesVisible(false) }
+        HotKeys.register(kVK_ANSI_X) { [weak self] in self?.model.setNoteHidden(true) }
     }
 
     private func setupStatusItem() {
@@ -482,7 +485,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(item("Slower (\(Int(model.wpm)) wpm)", #selector(slower)))
         menu.addItem(item("Faster (\(Int(model.wpm)) wpm)", #selector(faster)))
         menu.addItem(.separator())
-        if model.notesVisible { menu.addItem(item("Hide Helper Notes", #selector(hideNotes), key: "x")) }
+        if model.noteShowing { menu.addItem(item("Hide Helper Note", #selector(hideNotes), key: "x")) }
         menu.addItem(item(remote.isRunning ? "Helper Session (\(model.helpers) connected)…" : "Invite a Helper…",
                           #selector(menuHelper)))
         menu.addItem(item(panel.isVisible ? "Hide Prompter" : "Show Prompter", #selector(togglePanel), key: "h"))
@@ -492,7 +495,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func menuToggle() { toggle() }
     @objc private func menuStartOver() { startOver() }
-    @objc private func hideNotes() { model.setNotesVisible(false) }
+    @objc private func hideNotes() { model.setNoteHidden(true) }
     @objc private func slower() { model.adjustSpeed(by: -5) }
     @objc private func faster() { model.adjustSpeed(by: 5) }
     @objc private func setMode(_ sender: NSMenuItem) {

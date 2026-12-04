@@ -278,11 +278,30 @@ struct HelperTab: View {
             }
 
             Section {
-                if model.notes.isEmpty {
-                    Text("No notes yet. When a helper sends one, it shows up here and in a column next to your script.")
+                if let live = model.liveNote {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(live.from), updating live").font(.caption).foregroundStyle(.secondary)
+                            Text(live.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Button(model.noteHidden ? "Show in Notch" : "Hide in Notch") {
+                            model.setNoteHidden(!model.noteHidden)
+                        }
+                    }
+                } else {
+                    Text(model.helpers > 0
+                         ? "Nothing right now. Whatever your helper types appears here and next to your script as they type."
+                         : "When a helper types a note, it appears here and next to your script as they type.")
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                } else {
+                }
+            } header: {
+                Text("Note on screen")
+            }
+
+            if !model.notes.isEmpty {
+                Section {
                     ForEach(model.notes) { note in
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -294,22 +313,13 @@ struct HelperTab: View {
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
-                            if model.notesVisible && note.id == model.notes.first?.id {
-                                Text("Showing").font(.caption).foregroundStyle(.secondary)
-                            } else {
-                                Button("Show") { model.resurface(note) }
-                            }
+                            Button("Show") { model.resurface(note) }
                         }
                     }
-                }
-            } header: {
-                HStack {
-                    Text("Notes")
-                    Spacer()
-                    if !model.notes.isEmpty {
-                        Button(model.notesVisible ? "Hide in Notch" : "Show in Notch") {
-                            model.setNotesVisible(!model.notesVisible)
-                        }
+                } header: {
+                    HStack {
+                        Text("Earlier notes")
+                        Spacer()
                         Button("Clear") { model.clearNotes() }
                     }
                 }
@@ -395,6 +405,7 @@ struct SettingsTab: View {
                 Toggle("Count down 3, 2, 1 before scrolling", isOn: $model.countdownEnabled)
                 Toggle("Soft glow while reading", isOn: $model.glowEnabled)
                 Toggle("Hide from screen sharing and recordings", isOn: $model.hideFromCapture)
+                Toggle("Make it smaller while a helper is connected", isOn: $model.shrinkForHelper)
             }
 
             Section("Keyboard shortcuts (work in any app)") {
