@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Cue helper</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --line: #d8d8dd; --text: #1c1c1e; --dim: #6e6e73;
+    --accent: #007aff; --on-accent: #ffffff; --red: #d70015; --field: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --card: #1c1c1e; --line: #38383a; --text: #f2f2f7; --dim: #98989d;
+      --accent: #0a84ff; --red: #ff453a; --field: #2c2c2e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 540px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 40px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  #status { font-size: 14px; color: var(--dim); }
+  #status.live { color: var(--accent); }
+  #status.off { color: var(--red); }
+
+  .card { background: var(--card); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .label { font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+  .now { font-size: 20px; font-weight: 600; min-height: 1.4em; }
+  .now .done { color: var(--dim); font-weight: 400; }
+  .next { color: var(--dim); min-height: 1.4em; margin-top: 2px; }
+  .meta { display: flex; justify-content: space-between; color: var(--dim); font-size: 13px; margin-top: 10px; }
+  progress { width: 100%; height: 4px; margin-top: 10px; accent-color: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  button { font: inherit; font-size: 15px; color: var(--accent); background: var(--card); border: 0;
+    border-radius: 10px; padding: 12px 8px; cursor: pointer; }
+  button:active { opacity: .6; }
+  button.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button.quiet { background: transparent; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--line); border-radius: 9px; padding: 2px; margin: 18px 0 12px; }
+  .seg button { background: transparent; color: var(--text); padding: 7px; font-size: 14px; border-radius: 7px; }
+  .seg button.active { background: var(--card); font-weight: 600; }
+
+  textarea, input { width: 100%; font: inherit; color: var(--text); background: var(--field);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline-color: var(--accent); }
+  textarea { resize: vertical; min-height: 110px; }
+  #script { min-height: 260px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chips button { padding: 6px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 99px; }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
+  .hidden { display: none !important; }
+  #sent { margin-top: 12px; }
+  .sent { border-top: 1px solid var(--line); padding: 8px 0; font-size: 15px; }
+  .sent small { display: block; color: var(--dim); font-size: 12px; }
+
+  #join { margin-top: 14vh; }
+  #join h1 { margin-bottom: 6px; }
+  #join p { color: var(--dim); margin: 0 0 18px; }
+  #codeInput { text-align: center; font: 600 28px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 6px; text-transform: uppercase; }
+  #joinError { color: var(--red); font-size: 14px; margin-top: 10px; min-height: 1em; }
+</style>
+</head>
+<body>
+<main>
+  <section id="join" class="hidden">
+    <h1>Join a Cue session</h1>
+    <p>Type the code shown on the Mac.</p>
+    <input id="codeInput" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">
+    <div class="row"><button class="primary" id="joinBtn">Join</button></div>
+    <div id="joinError"></div>
+  </section>
+
+  <section id="app" class="hidden">
+    <header>
+      <h1>Cue</h1>
+      <span id="status" class="off">Connecting…</span>
+    </header>
+
+    <div class="card">
+      <div class="label">Reading now</div>
+      <div class="now" id="now"></div>
+      <div class="next" id="next"></div>
+      <progress id="progress" max="100" value="0"></progress>
+      <div class="meta"><span id="pace"></span><span id="percent">0%</span></div>
+    </div>
+
+    <div class="grid">
+      <button id="restart" aria-label="Back to the top">Top</button>
+      <button id="back" aria-label="Previous line">Back</button>
+      <button id="fwd" aria-label="Next line">Next</button>
+      <button class="primary" id="toggle">Start</button>
+    </div>
+    <div class="row" style="margin-top:0">
+      <button id="slower">Slower</button>
+      <button id="faster">Faster</button>
+    </div>
+
+    <div class="seg">
+      <button class="active" data-tab="note">Note</button>
+      <button data-tab="script">Script</button>
+    </div>
+
+    <div class="card" id="tab-note">
+      <textarea id="noteText" placeholder="Write a note. It shows up next to their script."></textarea>
+      <div class="chips">
+        <button data-cue="Slow down a bit">Slow down</button>
+        <button data-cue="Speed up a bit">Speed up</button>
+        <button data-cue="2 minutes left">2 min left</button>
+        <button data-cue="Wrap up">Wrap up</button>
+      </div>
+      <div class="row">
+        <button class="primary" id="sendNote">Send</button>
+        <button class="quiet" id="clearNote">Hide on their screen</button>
+      </div>
+      <input id="name" placeholder="Your name" style="margin-top:10px">
+      <div class="hint" id="noteState"></div>
+      <div id="sent"></div>
+    </div>
+
+    <div class="card hidden" id="tab-script">
+      <textarea id="script" placeholder="Paste a script"></textarea>
+      <div class="row"><button class="primary" id="sendScript">Replace their script</button></div>
+      <div class="hint">This sends them back to the top.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let code = (params.get("code") || localStorage.getItem("cue.code") || "").toUpperCase();
+let source = null, state = {}, scriptDirty = false;
+
+$("name").value = localStorage.getItem("cue.name") || "";
+$("name").addEventListener("input", () => localStorage.setItem("cue.name", $("name").value));
+
+async function api(body) {
+  const res = await fetch(`/api?code=${encodeURIComponent(code)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (res.status === 403) { showJoin("That code didn't work. Check the Mac and try again."); throw new Error("bad code"); }
+  return res.ok;
+}
+
+function showJoin(error) {
+  if (source) { source.close(); source = null; }
+  $("app").classList.add("hidden"); $("join").classList.remove("hidden");
+  $("codeInput").value = code; $("joinError").textContent = error || "";
+}
+
+async function join() {
+  code = $("codeInput").value.trim().toUpperCase() || code;
+  if (code.length < 6) return showJoin(code ? "Codes have 6 characters." : "");
+  try { await api({ action: "ping" }); } catch (e) { if (e.message !== "bad code") showJoin("Can't reach the Mac. Are you on the same Wi-Fi?"); return; }
+  localStorage.setItem("cue.code", code);
+  history.replaceState(null, "", `/?code=${code}`);
+  $("join").classList.add("hidden"); $("app").classList.remove("hidden");
+  connect();
+}
+
+function connect() {
+  source = new EventSource(`/events?code=${encodeURIComponent(code)}`);
+  source.addEventListener("state", (e) => render(JSON.parse(e.data)));
+  source.addEventListener("script", (e) => {
+    const text = JSON.parse(e.data).text;
+    if (!scriptDirty || document.activeElement !== $("script")) { $("script").value = text; scriptDirty = false; }
+  });
+  source.onopen = () => setStatus();
+  source.onerror = () => setStatus("Reconnecting…", "off");
+}
+
+function setStatus(text, cls) {
+  if (!text) {
+    if (state.countdown) { text = `Starting in ${state.countdown}`; cls = "live"; }
+    else if (state.running) { text = "Reading"; cls = "live"; }
+    else { text = "Paused"; cls = ""; }
+  }
+  $("status").className = cls || ""; $("status").textContent = text;
+}
+
+function render(s) {
+  state = s; setStatus();
+  const words = (s.line || "").split(" ");
+  const now = $("now"); now.textContent = "";
+  words.forEach((w, i) => {
+    const span = document.createElement("span");
+    span.textContent = w + (i < words.length - 1 ? " " : "");
+    if (i < s.wordInLine) span.className = "done";
+    now.appendChild(span);
+  });
+  if (!s.line) now.textContent = s.total ? "End of script" : "No script yet";
+  $("next").textContent = s.next || "";
+  const pct = Math.round((s.progress || 0) * 100);
+  $("progress").value = pct; $("percent").textContent = `${pct}%`;
+  const modes = { steady: `${s.wpm} wpm`, voice: s.pace ? `Following their voice, ${s.pace} wpm` : "Following their voice", manual: "Scrolling by hand" };
+  $("pace").textContent = modes[s.mode] || "";
+  $("toggle").textContent = s.running || s.countdown ? "Pause" : "Start";
+  $("noteState").textContent = s.note ? "Your last note is on their screen." : "";
+}
+
+document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("active", x === b));
+  $("tab-note").classList.toggle("hidden", b.dataset.tab !== "note");
+  $("tab-script").classList.toggle("hidden", b.dataset.tab !== "script");
+}));
+document.querySelectorAll("[data-cue]").forEach((b) => b.addEventListener("click", () => sendNote(b.dataset.cue)));
+
+async function sendNote(text) {
+  text = (text ?? $("noteText").value).trim();
+  if (!text) return;
+  await api({ action: "note", text, from: $("name").value.trim() || "Helper" });
+  if (text === $("noteText").value.trim()) $("noteText").value = "";
+  const item = document.createElement("div"); item.className = "sent";
+  const time = document.createElement("small");
+  time.textContent = "Sent " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  item.append(time, document.createTextNode(text)); $("sent").prepend(item);
+}
+
+$("joinBtn").onclick = join;
+$("codeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") join(); });
+$("toggle").onclick = () => api({ action: "toggle" });
+$("restart").onclick = () => api({ action: "restart" });
+$("back").onclick = () => api({ action: "move", delta: -1 });
+$("fwd").onclick = () => api({ action: "move", delta: 1 });
+$("slower").onclick = () => api({ action: "speed", delta: -5 });
+$("faster").onclick = () => api({ action: "speed", delta: 5 });
+$("sendNote").onclick = () => sendNote();
+$("noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) sendNote(); });
+$("clearNote").onclick = () => api({ action: "clearNote" });
+$("script").addEventListener("input", () => { scriptDirty = true; });
+$("sendScript").onclick = async () => {
+  if (!confirm("Replace their script? They'll go back to the top.")) return;
+  await api({ action: "script", text: $("script").value }); scriptDirty = false;
+};
+
+if (code.length === 6) { $("codeInput").value = code; join(); } else { showJoin(); }
+</script>
+</body>
+</html>

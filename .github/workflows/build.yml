@@ -1,0 +1,20 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: ./build.sh
+      - name: Zip
+        run: cd build && ditto -c -k --keepParent Cue.app Cue.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cue
+          path: build/Cue.zip
