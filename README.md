@@ -49,7 +49,7 @@ These work from any app, so you can stay in Zoom, Meet or OBS.
 | ⌃⌥H | Hide or show the prompter |
 | ⌃⌥E | Open the Cue window |
 
-You can also scroll with two fingers over the prompter.
+You can also scroll with two fingers over the prompter. The small × in its corner hides it, and so does Hide Prompter at the top of the Cue window. Either way, ⌃⌥H or starting to read brings it back.
 
 ## Helper sessions
 

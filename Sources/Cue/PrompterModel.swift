@@ -74,6 +74,7 @@ final class PrompterModel: ObservableObject {
     @Published var message: String?
     @Published var countdown: Int?
     @Published var helpers = 0
+    @Published var prompterVisible = true
     @Published private(set) var notes: [HelperNote] = []
     @Published private(set) var notesVisible = false
 

@@ -18,6 +18,7 @@ struct MainActions {
     var startHelper: () -> Void
     var stopHelper: () -> Void
     var newCode: () -> Void
+    var togglePrompter: () -> Void
 }
 
 struct MainView: View {
@@ -33,12 +34,23 @@ struct MainView: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             VStack(spacing: 0) {
-                Picker("", selection: $ui.tab) {
-                    ForEach(MainTab.allCases) { Text($0.rawValue).tag($0) }
+                ZStack {
+                    Picker("", selection: $ui.tab) {
+                        ForEach(MainTab.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    HStack {
+                        Spacer()
+                        Button(action: actions.togglePrompter) {
+                            Label(model.prompterVisible ? "Hide Prompter" : "Show Prompter",
+                                  systemImage: model.prompterVisible ? "eye.slash" : "eye")
+                        }
+                        .help("⌃⌥H from any app")
+                    }
+                    .padding(.horizontal, 16)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
                 .padding(.vertical, 12)
                 Divider()
                 switch ui.tab {

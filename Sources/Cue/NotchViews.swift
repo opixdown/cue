@@ -96,6 +96,7 @@ struct PrompterView: View {
     var onToggle: () -> Void
     var onRestart: () -> Void
     var onOpen: () -> Void
+    var onHide: () -> Void
     @State private var hovering = false
 
     private var shape: NotchShape {
@@ -127,6 +128,11 @@ struct PrompterView: View {
                         .padding(.bottom, PrompterModel.Layout.bottomPad)
                 }
                 .frame(width: model.panelWidth)
+                .overlay(alignment: .topTrailing) {
+                    CloseButton(action: onHide)
+                        .padding(.top, model.notch.height + 4)
+                        .padding(.trailing, 4)
+                }
 
                 if showingNotes, let note = model.notes.first {
                     NotesColumn(note: note, earlier: model.notes.count - 1, topInset: model.notch.height)
@@ -282,6 +288,26 @@ struct NotesColumn: View {
             .padding(.bottom, PrompterModel.Layout.bottomPad)
         }
         .id(note.id)
+    }
+}
+
+/// Hides the prompter. Always visible but faint, so it's easy to find and doesn't distract.
+struct CloseButton: View {
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(Color.white.opacity(hovering ? 0.9 : 0.35))
+                .frame(width: 16, height: 16)
+                .background(Circle().fill(Color.white.opacity(hovering ? 0.18 : 0.08)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Hide the prompter (⌃⌥H brings it back)")
     }
 }
 

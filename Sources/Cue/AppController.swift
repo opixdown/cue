@@ -48,7 +48,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         placePanel()
         let args = CommandLine.arguments
-        if !args.contains("--hide-prompter") { panel.orderFrontRegardless() }
+        if args.contains("--hide-prompter") || UserDefaults.standard.bool(forKey: "prompterHidden") {
+            model.prompterVisible = false
+        } else {
+            panel.orderFrontRegardless()
+        }
         // `--tab settings` opens a tab directly (handy for docs and screenshots).
         if let i = args.firstIndex(of: "--tab"), i + 1 < args.count,
            let tab = MainTab(rawValue: args[i + 1].capitalized) {
@@ -85,7 +89,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             meter: meter,
             onToggle: { [weak self] in self?.toggle() },
             onRestart: { [weak self] in self?.startOver() },
-            onOpen: { [weak self] in self?.showMainWindow() }
+            onOpen: { [weak self] in self?.showMainWindow() },
+            onHide: { [weak self] in self?.hidePrompter() }
         ))
         host.sizingOptions = []
         panel.contentView = host
@@ -343,7 +348,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     toggleReading: { [weak self] in self?.toggle() },
                     startHelper: { [weak self] in self?.startHelper() },
                     stopHelper: { [weak self] in self?.remote.stop() },
-                    newCode: { [weak self] in self?.remote.newCode() }))
+                    newCode: { [weak self] in self?.remote.newCode() },
+                    togglePrompter: { [weak self] in self?.togglePanel() }))
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 600),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
@@ -377,14 +383,57 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func showPanel() {
         placePanel()
         panel.orderFrontRegardless()
+        model.prompterVisible = true
+        UserDefaults.standard.set(false, forKey: "prompterHidden")
+        hint?.orderOut(nil)
+    }
+
+    /// Hides the prompter until ⌃⌥H, the menu, or starting to read brings it back.
+    func hidePrompter() {
+        pause()
+        panel.orderOut(nil)
+        model.prompterVisible = false
+        UserDefaults.standard.set(true, forKey: "prompterHidden")
+        showHint("Prompter hidden. Press ⌃⌥H to bring it back.")
     }
 
     @objc func togglePanel() {
-        if panel.isVisible {
-            pause()
-            panel.orderOut(nil)
-        } else {
-            showPanel()
+        if panel.isVisible { hidePrompter() } else { showPanel() }
+    }
+
+    private var hint: NSPanel?
+
+    /// A small message under the notch that fades out after a few seconds.
+    private func showHint(_ text: String) {
+        let (screen, geometry) = NotchGeometry.detect()
+        guard let screen else { return }
+        let label = Text(text)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(Capsule().fill(Color.black.opacity(0.85)))
+            .fixedSize()
+        let host = NSHostingView(rootView: label)
+        let size = host.fittingSize
+        let p = hint ?? NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = false
+        p.ignoresMouseEvents = true
+        p.level = panel.level
+        p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        p.contentView = host
+        p.setFrame(NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - geometry.height - 10 - size.height,
+                          width: size.width, height: size.height), display: true)
+        p.alphaValue = 1
+        p.orderFrontRegardless()
+        hint = p
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak p] in
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.4; p?.animator().alphaValue = 0 }) {
+                MainActor.assumeIsolated { p?.orderOut(nil) }
+            }
         }
     }
 
