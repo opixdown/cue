@@ -10,6 +10,10 @@ When you read notes on a call, your eyes go wherever the notes are and people no
 just below the camera, in a black strip that hangs down from the notch, so reading looks a lot more like
 eye contact.
 
+<p align="center"><img src="docs/walkthrough.gif" width="760" alt="A helper types a note on their phone and it shows up next to the script in the notch"></p>
+
+<p align="center"><a href="docs/cue-walkthrough.mp4">Watch the full walkthrough (50 seconds)</a></p>
+
 ## What it does
 
 - Shows your script under the notch. The words you've read go grey and the current one stays white.
@@ -97,8 +101,14 @@ Automatic mode doesn't touch the microphone. AI listening uses it, and the audio
 | `RemoteServer.swift` | Local HTTP server for helper sessions |
 | `Resources/remote.html` | The helper page |
 | `Tools/make-icon.swift` | Draws the app icon |
+| `DemoTour.swift`, `Tools/tour-video.swift` | The scripted walkthrough and the tool that records and edits it |
 
 `Cue --share` starts a helper session without opening the window and prints the link.
+
+`Tools/make-video.sh` rebuilds the walkthrough video. Cue plays a scripted tour in a throwaway home
+folder, so your own scripts and settings aren't touched. Other apps are left out of the recording, and the zooms
+and captions are added afterwards. Your terminal needs Screen Recording permission, and Cue takes over
+the screen for about a minute while it plays.
 
 ## Not done yet
 

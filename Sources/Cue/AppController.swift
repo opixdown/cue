@@ -27,13 +27,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let remote = RemoteServer()
     let ui = WindowState()
     private let speech = SpeechTracker()
-    private var panel: NotchPanel!
-    private var mainWindow: NSWindow?
-    private var statusItem: NSStatusItem!
+    var panel: NotchPanel!
+    var mainWindow: NSWindow?
+    var statusItem: NSStatusItem!
     private var ticker: Timer?
     private var lastTick = Date()
     private var scrollCarry: CGFloat = 0
     private var bag = Set<AnyCancellable>()
+    private var tour: DemoTour?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
@@ -48,6 +49,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         placePanel()
         let args = CommandLine.arguments
+        // `--tour <folder>` plays the scripted walkthrough used for the README video.
+        if args.contains("--tour") {
+            guard let tour = DemoTour(app: self) else { return NSApp.terminate(nil) }
+            self.tour = tour
+            tour.prepare()
+            return
+        }
         if args.contains("--hide-prompter") || UserDefaults.standard.bool(forKey: "prompterHidden") {
             model.prompterVisible = false
         } else {
@@ -337,7 +345,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func startHelper() {
+    func startHelper() {
         remote.start()
         ui.tab = .helper
     }
@@ -389,7 +397,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.setFrame(frame, display: true)
     }
 
-    private func showPanel() {
+    func showPanel() {
         placePanel()
         panel.orderFrontRegardless()
         model.prompterVisible = true
