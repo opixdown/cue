@@ -400,6 +400,7 @@ func pickVoice() -> String {
     return names.first(where: { $0 == "Samantha" }) ?? names.first ?? "Samantha"
 }
 
+/// `voice` is a macOS voice name, or `kokoro:<voice>` for the Kokoro model (see Tools/kokoro-speak.py).
 func narrate(video: URL, script: URL, voice requested: String?) async {
     guard let text = try? String(contentsOf: script, encoding: .utf8) else { fail("Can't read \(script.path)") }
     let lines: [(Double, String)] = text.split(separator: "\n").compactMap { raw in
@@ -423,7 +424,13 @@ func narrate(video: URL, script: URL, voice requested: String?) async {
     var free = 0.0 // when the previous line finishes
     for (i, (t, words)) in lines.enumerated() {
         let clip = tmp.appendingPathComponent("\(i).caf")
-        _ = shell("/usr/bin/say", ["-v", voice, "-r", "182", "--data-format=LEF32@48000", "-o", clip.path, words])
+        if voice.hasPrefix("kokoro:") {
+            let raw = tmp.appendingPathComponent("\(i)-raw.wav")
+            _ = shell(".build/voice/bin/python", ["Tools/kokoro-speak.py", String(voice.dropFirst(7)), raw.path, words])
+            _ = shell("/usr/bin/afconvert", ["-f", "caff", "-d", "LEF32@48000", raw.path, clip.path])
+        } else {
+            _ = shell("/usr/bin/say", ["-v", voice, "-r", "182", "--data-format=LEF32@48000", "-o", clip.path, words])
+        }
         guard let file = try? AVAudioFile(forReading: clip),
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
               (try? file.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else {

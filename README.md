@@ -107,9 +107,10 @@ Automatic mode doesn't touch the microphone. AI listening uses it, and the audio
 
 `Tools/make-video.sh` rebuilds the walkthrough video. Cue plays a scripted tour in a throwaway home
 folder, so your own scripts and settings aren't touched. Other apps are left out of the recording, and the zooms
-and captions are added afterwards. The narration comes from `Tools/voiceover.txt` and is spoken by the
-best English voice installed on your Mac. Premium voices sound far more natural and are a free download
-in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices. Your terminal needs Screen Recording permission, and Cue takes over
+and captions are added afterwards. The narration comes from `Tools/voiceover.txt`. It uses the macOS voice
+Daniel by default; set `VOICE` to use another one, such as a free Premium voice from System Settings >
+Accessibility > Spoken Content > System Voice > Manage Voices, or `VOICE=kokoro:am_michael` for the
+open-source Kokoro model (setup steps are in `Tools/kokoro-speak.py`). Your terminal needs Screen Recording permission, and Cue takes over
 the screen for about a minute while it plays.
 
 ## Not done yet
