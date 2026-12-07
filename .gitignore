@@ -2,3 +2,5 @@
 build/
 .DS_Store
 .swiftpm/
+site/media/cue.mp4
+site/.vercel

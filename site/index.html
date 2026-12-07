@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cue · A teleprompter in your MacBook's notch</title>
+    <meta name="description" content="Cue puts your script just below the camera, in your MacBook's notch, so reading on a call looks like eye contact. Free and open source for macOS." />
+    <meta property="og:title" content="Cue · A teleprompter in your MacBook's notch" />
+    <meta property="og:description" content="Your script, just below the camera. It scrolls at your pace, and someone can help from their phone. Free for Mac." />
+    <meta property="og:image" content="https://getcue.vercel.app/media/poster.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <link rel="icon" type="image/png" href="media/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="notch" aria-hidden="true"></div>
+
+    <header class="nav">
+      <a class="brand" href="/">
+        <img src="media/icon.png" alt="" width="24" height="24" />
+        Cue
+      </a>
+      <a class="quiet" href="https://github.com/opixdown/cue" target="_blank" rel="noopener">GitHub</a>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Read your notes.<br />Keep eye contact.</h1>
+        <p class="lead">
+          Cue puts your script in a thin strip under your MacBook's notch, right below the camera.
+          It scrolls at your pace, and a friend can help from their phone.
+        </p>
+        <a class="download" href="https://github.com/opixdown/cue/releases/latest/download/Cue.dmg">
+          Download for Mac
+        </a>
+        <p class="fine">Free and open source · macOS 14 or later · Apple Silicon and Intel</p>
+      </section>
+
+      <section class="film" id="video">
+        <video controls playsinline preload="metadata" poster="media/poster.jpg" src="media/cue.mp4"></video>
+      </section>
+
+      <section class="points">
+        <div>
+          <h2>Scrolls by itself</h2>
+          <p>Set a speed and read. ⌃⌥← and ⌃⌥→ nudge it while you talk. Or let AI listening follow your voice.</p>
+        </div>
+        <div>
+          <h2>Help from a phone</h2>
+          <p>Someone on your Wi-Fi opens a link. Their notes appear next to your script as they type, and their scrolling moves yours.</p>
+        </div>
+        <div>
+          <h2>Not in the recording</h2>
+          <p>The prompter stays out of screen shares and recordings. Click × or press ⌃⌥H when you don't need it.</p>
+        </div>
+      </section>
+
+      <section class="install">
+        <h2>First time you open it</h2>
+        <p>
+          Cue isn't notarized by Apple yet, so macOS will say it can't check it. Drag Cue to
+          Applications, right click it, choose Open, then Open again. You only do this once.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Made by <a href="https://opixdown.vercel.app" target="_blank" rel="noopener">Atharva</a></span>
+      <nav>
+        <a href="https://github.com/opixdown/cue" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://x.com/atharva76067495" target="_blank" rel="noopener">X</a>
+        <a href="https://github.com/opixdown/cue/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>
+      </nav>
+    </footer>
+  </body>
+</html>

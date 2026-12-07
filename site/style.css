@@ -1,0 +1,165 @@
+:root {
+  --bg: #0b0b0c;
+  --text: #ececec;
+  --muted: #8b8b90;
+  --line: #1f1f22;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; }
+
+/* The product's own shape, hanging from the top of the page. */
+.notch {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  width: 150px;
+  height: 26px;
+  transform: translateX(-50%);
+  background: #000;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 0 0 1px var(--line);
+  z-index: 10;
+}
+
+.nav {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 22px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.brand img { border-radius: 6px; }
+
+.quiet {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.quiet:hover { color: var(--text); }
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.hero {
+  padding: 72px 0 48px;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(36px, 6vw, 56px);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  max-width: 540px;
+  margin: 22px auto 32px;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.download {
+  display: inline-block;
+  padding: 12px 22px;
+  border-radius: 10px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+}
+
+.download:hover { opacity: 0.85; }
+
+.fine {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.film video {
+  display: block;
+  width: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #000;
+}
+
+.points {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  padding: 64px 0 24px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.points p,
+.install p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.install {
+  margin: 40px 0 72px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+  max-width: 560px;
+}
+
+footer {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+
+footer nav { display: flex; gap: 18px; }
+
+footer a { text-decoration: none; }
+
+footer a:hover { color: var(--text); }
+
+@media (max-width: 700px) {
+  .hero { padding-top: 56px; }
+  .points { grid-template-columns: 1fr; gap: 24px; padding-top: 48px; }
+  footer { flex-direction: column; gap: 10px; }
+}
