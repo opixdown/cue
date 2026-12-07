@@ -429,7 +429,9 @@ func narrate(video: URL, script: URL, voice requested: String?) async {
             _ = shell(".build/voice/bin/python", ["Tools/kokoro-speak.py", String(voice.dropFirst(7)), raw.path, words])
             _ = shell("/usr/bin/afconvert", ["-f", "caff", "-d", "LEF32@48000", raw.path, clip.path])
         } else {
-            _ = shell("/usr/bin/say", ["-v", voice, "-r", "182", "--data-format=LEF32@48000", "-o", clip.path, words])
+            // A slower pace and a short breath after each sentence sound calmer.
+            let calm = words.replacingOccurrences(of: ". ", with: ". [[slnc 250]] ")
+            _ = shell("/usr/bin/say", ["-v", voice, "-r", "165", "--data-format=LEF32@48000", "-o", clip.path, calm])
         }
         guard let file = try? AVAudioFile(forReading: clip),
               let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
