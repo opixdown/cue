@@ -61,6 +61,8 @@ final class DemoTour {
 
         showBackdrop()
         cursor.setUp(on: screen)
+        // Clicks and typing go in the timeline too, so the soundtrack can add their sounds.
+        cursor.onClick = { [weak self] in self?.log(["kind": "click"]) }
 
         // The tour plays by itself, so keep stray keys and clicks from changing anything.
         inputMonitor = NSEvent.addLocalMonitorForEvents(
@@ -183,6 +185,7 @@ final class DemoTour {
         app.startHelper()
         await at(25.8)
         caption("Someone can help from their phone", dur: 2.8)
+        log(["kind": "whoosh"])
         await slidePhoneIn(window: window)
         await waitUntilPhoneJoined(by: 28.0)
 
@@ -197,7 +200,9 @@ final class DemoTour {
         await cursor.click()
         await at(30.9)
         caption("Their note shows up while they type", dur: 3.4)
-        await js("window.__type('Nice pace. Slow down a little for the numbers.', 55)")
+        let note = "Nice pace. Slow down a little for the numbers."
+        log(["kind": "typing", "dur": Double(note.count) * 0.058])
+        await js("window.__type('\(note)', 55)")
         await at(34.6)
         zoom(panelFocus(), dur: 0.9)
         await at(37.4)
@@ -568,6 +573,7 @@ final class TourCursor {
     private let ring = CAShapeLayer()
     private let size: CGFloat = 80
     private(set) var position = NSPoint.zero
+    var onClick: (() -> Void)?
 
     func setUp(on screen: NSScreen) {
         let p = NSPanel(contentRect: NSRect(x: 0, y: 0, width: size, height: size),
@@ -645,6 +651,7 @@ final class TourCursor {
     }
 
     func click() async {
+        onClick?()
         let press = CABasicAnimation(keyPath: "transform.scale")
         press.fromValue = 1
         press.toValue = 0.82

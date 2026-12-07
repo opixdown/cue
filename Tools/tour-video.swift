@@ -372,7 +372,7 @@ func render(work: URL, out: URL, gif: (URL, Double, Double)?, icon: URL?) async 
     print("Wrote \(out.path)")
 }
 
-// MARK: Narration
+// MARK: Soundtrack
 
 func shell(_ path: String, _ arguments: [String]) -> String {
     let p = Process()
@@ -400,8 +400,44 @@ func pickVoice() -> String {
     return names.first(where: { $0 == "Samantha" }) ?? names.first ?? "Samantha"
 }
 
-/// `voice` is a macOS voice name, or `kokoro:<voice>` for the Kokoro model (see Tools/kokoro-speak.py).
-func narrate(video: URL, script: URL, voice requested: String?) async {
+/// A sound file as 48 kHz stereo float samples.
+func loadStereo(_ url: URL) -> [[Float]] {
+    guard let file = try? AVAudioFile(forReading: url),
+          let input = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+          (try? file.read(into: input)) != nil else { fail("Can't read \(url.path)") }
+    let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+    guard let converter = AVAudioConverter(from: file.processingFormat, to: format) else { fail("Can't convert \(url.path)") }
+    if file.processingFormat.channelCount == 1 { converter.channelMap = [0, 0] }
+    let capacity = AVAudioFrameCount(Double(input.frameLength) * 48_000 / file.processingFormat.sampleRate) + 4096
+    let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity)!
+    var fed = false
+    var error: NSError?
+    converter.convert(to: output, error: &error) { _, status in
+        if fed { status.pointee = .endOfStream; return nil }
+        fed = true
+        status.pointee = .haveData
+        return input
+    }
+    if let error { fail("Can't convert \(url.path): \(error)") }
+    return (0..<2).map { c in Array(UnsafeBufferPointer(start: output.floatChannelData![c], count: Int(output.frameLength))) }
+}
+
+/// Speaks one line into a file. `voice` is a macOS voice name, or `kokoro:<voice>` for the
+/// open-source Kokoro model (see Tools/kokoro-speak.py).
+func speak(_ words: String, voice: String, to file: URL) {
+    if voice.hasPrefix("kokoro:") {
+        _ = shell(".build/voice/.venv/bin/python", ["Tools/kokoro-speak.py", String(voice.dropFirst(7)), file.path, words])
+    } else {
+        // A slower pace and a short breath after each sentence sound calmer.
+        let calm = words.replacingOccurrences(of: ". ", with: ". [[slnc 250]] ")
+        _ = shell("/usr/bin/say", ["-v", voice, "-r", "165", "--data-format=LEF32@48000", "-o", file.path, calm])
+    }
+}
+
+/// Builds the soundtrack and adds it to the video: narration from the script, and, when the tour's
+/// timeline and the sounds in Tools/audio are given, music under the voice plus clicks, typing,
+/// whooshes on each new shot and a chime at the end.
+func soundtrack(video: URL, script: URL, voice requested: String?, timeline: URL?, sounds: URL?) async {
     guard let text = try? String(contentsOf: script, encoding: .utf8) else { fail("Can't read \(script.path)") }
     let lines: [(Double, String)] = text.split(separator: "\n").compactMap { raw in
         let line = raw.trimmingCharacters(in: .whitespaces)
@@ -416,65 +452,99 @@ func narrate(video: URL, script: URL, voice requested: String?) async {
     guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
           let duration = try? await asset.load(.duration) else { fail("No video in \(video.path)") }
     let rate = 48_000.0
-    var mix = [Float](repeating: 0, count: Int(duration.seconds * rate))
-    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("cue-narration-\(getpid())", isDirectory: true)
+    let seconds = duration.seconds
+    var mix = [[Float]](repeating: [Float](repeating: 0, count: Int(seconds * rate)), count: 2)
+    func add(_ sound: [[Float]], at t: Double, volume: Float) {
+        let start = Int(t * rate)
+        guard start >= 0, start < mix[0].count else { return }
+        let n = min(sound[0].count, mix[0].count - start)
+        for c in 0..<2 { for i in 0..<n { mix[c][start + i] += sound[c][i] * volume } }
+    }
+
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("cue-soundtrack-\(getpid())", isDirectory: true)
     try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tmp) }
 
+    // Narration
     var free = 0.0 // when the previous line finishes
     for (i, (t, words)) in lines.enumerated() {
-        let clip = tmp.appendingPathComponent("\(i).caf")
-        if voice.hasPrefix("kokoro:") {
-            let raw = tmp.appendingPathComponent("\(i)-raw.wav")
-            _ = shell(".build/voice/bin/python", ["Tools/kokoro-speak.py", String(voice.dropFirst(7)), raw.path, words])
-            _ = shell("/usr/bin/afconvert", ["-f", "caff", "-d", "LEF32@48000", raw.path, clip.path])
-        } else {
-            // A slower pace and a short breath after each sentence sound calmer.
-            let calm = words.replacingOccurrences(of: ". ", with: ". [[slnc 250]] ")
-            _ = shell("/usr/bin/say", ["-v", voice, "-r", "165", "--data-format=LEF32@48000", "-o", clip.path, calm])
-        }
-        guard let file = try? AVAudioFile(forReading: clip),
-              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
-              (try? file.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else {
-            fail("Couldn't read the speech for line \(i + 1)")
-        }
-        let length = Double(buffer.frameLength) / rate
+        let clip = tmp.appendingPathComponent(voice.hasPrefix("kokoro:") ? "\(i).wav" : "\(i).caf")
+        speak(words, voice: voice, to: clip)
+        let sound = loadStereo(clip)
+        let length = Double(sound[0].count) / rate
         let start = max(t, free + 0.15)
         print(String(format: "  %5.1f to %5.1f  %@", start, start + length, words))
-        if start > t + 0.01 { print("  line \(i + 1) starts \(String(format: "%.1f", start - t))s late: \(words)") }
-        if start + length > duration.seconds { print("  line \(i + 1) runs past the end of the video") }
-        let offset = Int(start * rate)
-        for n in 0..<Int(buffer.frameLength) where offset + n < mix.count {
-            mix[offset + n] += samples[n]
-        }
+        if start > t + 0.01 { print("  line \(i + 1) starts \(String(format: "%.1f", start - t))s late") }
+        if start + length > seconds { print("  line \(i + 1) runs past the end of the video") }
+        add(sound, at: start, volume: 0.9)
         free = start + length
     }
+    let voiceEnd = free
 
-    // Bring the loudest moment to about -1 dB.
-    let peak = mix.reduce(0) { max($0, abs($1)) }
-    if peak > 0 { let k = 0.89 / peak; for n in mix.indices { mix[n] *= k } }
+    // Effects and music, timed from the tour.
+    if let sounds, let timeline, let data = try? Data(contentsOf: timeline),
+       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+       let events = json["events"] as? [[String: Any]] {
+        let key = loadStereo(sounds.appendingPathComponent("key.wav"))
+        let whoosh = loadStereo(sounds.appendingPathComponent("whoosh.wav"))
+        let ding = loadStereo(sounds.appendingPathComponent("ding.wav"))
+        var rng = SystemRandomNumberGenerator()
+        for e in events {
+            guard let t = e["t"] as? Double, let kind = e["kind"] as? String else { continue }
+            switch kind {
+            case "click": add(key, at: t, volume: 0.42)
+            case "zoom" where (e["dur"] as? Double ?? 0) > 0, "whoosh": add(whoosh, at: t, volume: 0.2)
+            case "end": add(ding, at: t + 0.2, volume: 0.26)
+            case "typing":
+                // Light key taps, a little uneven like a person.
+                var at = t
+                while at < t + (e["dur"] as? Double ?? 0) {
+                    add(key, at: at, volume: 0.1 + 0.07 * Float.random(in: 0...1, using: &rng))
+                    at += 0.075 + 0.05 * Double.random(in: 0...1, using: &rng)
+                }
+            default: break
+            }
+        }
 
-    let audioURL = tmp.appendingPathComponent("voice.m4a")
+        // Music: quiet under the voice, up for the sign-off, faded at both ends.
+        let music = loadStereo(sounds.appendingPathComponent("music.m4a"))
+        if !music[0].isEmpty {
+            for i in 0..<mix[0].count {
+                let t = Double(i) / rate
+                let lift = min(1, max(0, (t - voiceEnd) / 0.5))
+                let level = (0.15 + (0.42 - 0.15) * lift) * min(1, t / 0.6) * min(1, max(0, (seconds - t) / 1.4))
+                let j = i % music[0].count
+                mix[0][i] += music[0][j] * Float(level)
+                mix[1][i] += music[1][j] * Float(level)
+            }
+        }
+    }
+
+    let peak = mix.flatMap { $0 }.reduce(0) { max($0, abs($1)) }
+    if peak > 0.97 { let k = 0.97 / peak; for c in 0..<2 { for i in mix[c].indices { mix[c][i] *= k } } }
+
+    let audioURL = tmp.appendingPathComponent("soundtrack.m4a")
     do {
-        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 2)!
         let file = try AVAudioFile(forWriting: audioURL, settings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000,
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000,
         ], commonFormat: .pcmFormatFloat32, interleaved: false)
         let chunk = 48_000
         var at = 0
-        while at < mix.count {
-            let n = min(chunk, mix.count - at)
+        while at < mix[0].count {
+            let n = min(chunk, mix[0].count - at)
             let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
             buf.frameLength = AVAudioFrameCount(n)
-            mix.withUnsafeBufferPointer { src in buf.floatChannelData![0].update(from: src.baseAddress! + at, count: n) }
+            for c in 0..<2 {
+                mix[c].withUnsafeBufferPointer { src in buf.floatChannelData![c].update(from: src.baseAddress! + at, count: n) }
+            }
             try file.write(from: buf)
             at += n
         }
-    } catch { fail("Couldn't write the narration: \(error)") }
+    } catch { fail("Couldn't write the soundtrack: \(error)") }
 
-    // Put the video and the narration together without re-encoding the video.
+    // Put the video and the soundtrack together without re-encoding the video.
     let comp = AVMutableComposition()
-    let range = CMTimeRange(start: .zero, duration: duration)
     let audioAsset = AVURLAsset(url: audioURL)
     guard let audioTrack = try? await audioAsset.loadTracks(withMediaType: .audio).first,
           let audioDuration = try? await audioAsset.load(.duration),
@@ -483,24 +553,28 @@ func narrate(video: URL, script: URL, voice requested: String?) async {
         fail("Couldn't set up the mix.")
     }
     do {
-        try v.insertTimeRange(range, of: videoTrack, at: .zero)
+        try v.insertTimeRange(CMTimeRange(start: .zero, duration: duration), of: videoTrack, at: .zero)
         try a.insertTimeRange(CMTimeRange(start: .zero, duration: min(duration, audioDuration)), of: audioTrack, at: .zero)
     } catch { fail("Couldn't build the mix: \(error)") }
     let out = tmp.appendingPathComponent("out.mp4")
     guard let export = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough) else { fail("No exporter.") }
     do { try await export.export(to: out, as: .mp4) } catch { fail("Export failed: \(error.localizedDescription)") }
     _ = try? FileManager.default.replaceItemAt(video, withItemAt: out)
-    print("Added narration to \(video.path)")
+    print("Added the soundtrack to \(video.path)")
 }
 
 // MARK: Main
 
 let args = CommandLine.arguments
-guard args.count >= 3 else { fail("usage: tour-video record <work> <Cue binary> | render <work> <out.mp4> [<out.gif> <start> <end>] [--icon <png>] | narrate <video.mp4> <voiceover.txt> [--voice <name>]") }
+func option(_ name: String) -> String? {
+    args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+}
+guard args.count >= 3 else { fail("usage: tour-video record <work> <Cue binary> | render <work> <out.mp4> [<out.gif> <start> <end>] [--icon <png>] | narrate <video.mp4> <voiceover.txt> [--voice <name>] [--timeline <json> --sounds <folder>]") }
 if args[1] == "narrate" {
-    guard args.count >= 4 else { fail("usage: tour-video narrate <video.mp4> <voiceover.txt> [--voice <name>]") }
-    let voice = args.firstIndex(of: "--voice").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
-    await narrate(video: URL(fileURLWithPath: args[2]), script: URL(fileURLWithPath: args[3]), voice: voice)
+    guard args.count >= 4 else { fail("usage: tour-video narrate <video.mp4> <voiceover.txt> [--voice <name>] [--timeline <json> --sounds <folder>]") }
+    await soundtrack(video: URL(fileURLWithPath: args[2]), script: URL(fileURLWithPath: args[3]), voice: option("--voice"),
+                     timeline: option("--timeline").map { URL(fileURLWithPath: $0) },
+                     sounds: option("--sounds").map { URL(fileURLWithPath: $0, isDirectory: true) })
     exit(0)
 }
 let work = URL(fileURLWithPath: args[2], isDirectory: true)

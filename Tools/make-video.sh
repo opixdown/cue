@@ -13,8 +13,12 @@ swiftc -O -o .build/tools/tour-video Tools/tour-video.swift
 pkill -x Cue 2>/dev/null && sleep 1 || true
 .build/tools/tour-video record "$WORK" build/Cue.app/Contents/MacOS/Cue
 .build/tools/tour-video render "$WORK" docs/cue-walkthrough.mp4 docs/walkthrough.gif 28.6 38.4 --icon docs/icon.png
-# Spoken narration from Tools/voiceover.txt. VOICE picks a macOS voice, e.g. VOICE="Evan (Premium)",
-# or the Kokoro model with VOICE=kokoro:am_michael once it's set up (see Tools/kokoro-speak.py).
-VOICE=${VOICE:-Daniel}
-.build/tools/tour-video narrate docs/cue-walkthrough.mp4 Tools/voiceover.txt --voice "$VOICE"
+# Soundtrack: narration from Tools/voiceover.txt, music and sound effects from Tools/audio.
+# The voice is Kokoro's am_puck when it's set up (see Tools/kokoro-speak.py), otherwise the macOS
+# voice Daniel. Set VOICE to choose, e.g. VOICE=kokoro:am_michael or VOICE="Evan (Premium)".
+if [[ -z "${VOICE:-}" ]]; then
+  if [[ -x .build/voice/.venv/bin/python ]]; then VOICE=kokoro:am_puck; else VOICE=Daniel; fi
+fi
+.build/tools/tour-video narrate docs/cue-walkthrough.mp4 Tools/voiceover.txt --voice "$VOICE" \
+  --timeline "$WORK/timeline.json" --sounds Tools/audio
 rm -rf "$WORK"
