@@ -6,8 +6,8 @@
 
 <p align="center">
   <a href="https://github.com/opixdown/cue/releases/latest/download/Cue.dmg"><b>Download for Mac</b></a> ·
-  <a href="https://getcue.vercel.app">Website</a> ·
-  <a href="https://getcue.vercel.app/#video">Watch the video</a>
+  <a href="https://getcueapp.vercel.app">Website</a> ·
+  <a href="https://getcueapp.vercel.app/#video">Watch the video</a>
 </p>
 
 <p align="center"><img src="docs/walkthrough.gif" width="760" alt="A helper types a note on their phone and it shows up next to the script in the notch"></p>
