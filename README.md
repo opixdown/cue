@@ -12,7 +12,7 @@ eye contact.
 
 <p align="center"><img src="docs/walkthrough.gif" width="760" alt="A helper types a note on their phone and it shows up next to the script in the notch"></p>
 
-<p align="center"><a href="docs/cue-walkthrough.mp4">Watch the full walkthrough with narration (50 seconds)</a></p>
+<p align="center"><a href="docs/cue-walkthrough.mp4">Watch the full walkthrough with narration (40 seconds)</a></p>
 
 ## What it does
 
