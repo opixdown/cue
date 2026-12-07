@@ -1,0 +1,14 @@
+# Narration for the walkthrough video: seconds into the video | what to say.
+# Lines that would overlap the one before are pushed later, and the render says so.
+0.6  | Meet Cue, a teleprompter that lives in your MacBook's notch.
+4.0  | Press Start, and your script scrolls right under the camera.
+7.6  | Control Option right arrow speeds it up.
+10.3 | Control Option Space pauses.
+12.8 | In Settings, pick a font and a weight, and add a soft glow. The preview changes as you go.
+20.5 | Here it is with a blue glow.
+24.2 | Got someone helping you? Start a session, and they join from their phone.
+30.9 | Whatever they type shows up next to your script while they're typing.
+35.1 | No send button. It's just there.
+38.3 | And if they scroll their copy, your prompter follows.
+43.7 | The X hides the prompter. Control Option H brings it back.
+47.8 | Cue is free and open source.

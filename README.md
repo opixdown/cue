@@ -12,7 +12,7 @@ eye contact.
 
 <p align="center"><img src="docs/walkthrough.gif" width="760" alt="A helper types a note on their phone and it shows up next to the script in the notch"></p>
 
-<p align="center"><a href="docs/cue-walkthrough.mp4">Watch the full walkthrough (50 seconds)</a></p>
+<p align="center"><a href="docs/cue-walkthrough.mp4">Watch the full walkthrough with narration (50 seconds)</a></p>
 
 ## What it does
 
@@ -107,7 +107,9 @@ Automatic mode doesn't touch the microphone. AI listening uses it, and the audio
 
 `Tools/make-video.sh` rebuilds the walkthrough video. Cue plays a scripted tour in a throwaway home
 folder, so your own scripts and settings aren't touched. Other apps are left out of the recording, and the zooms
-and captions are added afterwards. Your terminal needs Screen Recording permission, and Cue takes over
+and captions are added afterwards. The narration comes from `Tools/voiceover.txt` and is spoken by the
+best English voice installed on your Mac. Premium voices sound far more natural and are a free download
+in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices. Your terminal needs Screen Recording permission, and Cue takes over
 the screen for about a minute while it plays.
 
 ## Not done yet

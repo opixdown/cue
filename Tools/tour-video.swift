@@ -372,10 +372,128 @@ func render(work: URL, out: URL, gif: (URL, Double, Double)?, icon: URL?) async 
     print("Wrote \(out.path)")
 }
 
+// MARK: Narration
+
+func shell(_ path: String, _ arguments: [String]) -> String {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: path)
+    p.arguments = arguments
+    let pipe = Pipe()
+    p.standardOutput = pipe
+    do { try p.run() } catch { fail("Couldn't run \(path): \(error)") }
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    if p.terminationStatus != 0 { fail("\(path) failed") }
+    return String(decoding: data, as: UTF8.self)
+}
+
+/// The most natural English voice installed. Premium and Enhanced voices are free downloads in
+/// System Settings > Accessibility > Spoken Content > System Voice > Manage Voices.
+func pickVoice() -> String {
+    let names: [String] = shell("/usr/bin/say", ["-v", "?"]).split(separator: "\n").compactMap { line in
+        guard let r = line.range(of: #"\s+en_(US|GB)\s+#"#, options: .regularExpression) else { return nil }
+        return String(line[..<r.lowerBound])
+    }
+    for tier in ["(Premium)", "(Enhanced)"] {
+        if let v = names.first(where: { $0.contains(tier) && $0.contains("English (US)") || $0.hasSuffix(tier) }) { return v }
+    }
+    return names.first(where: { $0 == "Samantha" }) ?? names.first ?? "Samantha"
+}
+
+func narrate(video: URL, script: URL, voice requested: String?) async {
+    guard let text = try? String(contentsOf: script, encoding: .utf8) else { fail("Can't read \(script.path)") }
+    let lines: [(Double, String)] = text.split(separator: "\n").compactMap { raw in
+        let line = raw.trimmingCharacters(in: .whitespaces)
+        guard !line.hasPrefix("#"), let bar = line.firstIndex(of: "|"),
+              let t = Double(line[..<bar].trimmingCharacters(in: .whitespaces)) else { return nil }
+        return (t, line[line.index(after: bar)...].trimmingCharacters(in: .whitespaces))
+    }
+    let voice = requested ?? pickVoice()
+    print("Narrating with \(voice)")
+
+    let asset = AVURLAsset(url: video)
+    guard let videoTrack = try? await asset.loadTracks(withMediaType: .video).first,
+          let duration = try? await asset.load(.duration) else { fail("No video in \(video.path)") }
+    let rate = 48_000.0
+    var mix = [Float](repeating: 0, count: Int(duration.seconds * rate))
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("cue-narration-\(getpid())", isDirectory: true)
+    try? FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmp) }
+
+    var free = 0.0 // when the previous line finishes
+    for (i, (t, words)) in lines.enumerated() {
+        let clip = tmp.appendingPathComponent("\(i).caf")
+        _ = shell("/usr/bin/say", ["-v", voice, "-r", "182", "--data-format=LEF32@48000", "-o", clip.path, words])
+        guard let file = try? AVAudioFile(forReading: clip),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil, let samples = buffer.floatChannelData?[0] else {
+            fail("Couldn't read the speech for line \(i + 1)")
+        }
+        let length = Double(buffer.frameLength) / rate
+        let start = max(t, free + 0.15)
+        print(String(format: "  %5.1f to %5.1f  %@", start, start + length, words))
+        if start > t + 0.01 { print("  line \(i + 1) starts \(String(format: "%.1f", start - t))s late: \(words)") }
+        if start + length > duration.seconds { print("  line \(i + 1) runs past the end of the video") }
+        let offset = Int(start * rate)
+        for n in 0..<Int(buffer.frameLength) where offset + n < mix.count {
+            mix[offset + n] += samples[n]
+        }
+        free = start + length
+    }
+
+    // Bring the loudest moment to about -1 dB.
+    let peak = mix.reduce(0) { max($0, abs($1)) }
+    if peak > 0 { let k = 0.89 / peak; for n in mix.indices { mix[n] *= k } }
+
+    let audioURL = tmp.appendingPathComponent("voice.m4a")
+    do {
+        let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1)!
+        let file = try AVAudioFile(forWriting: audioURL, settings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 128_000,
+        ], commonFormat: .pcmFormatFloat32, interleaved: false)
+        let chunk = 48_000
+        var at = 0
+        while at < mix.count {
+            let n = min(chunk, mix.count - at)
+            let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
+            buf.frameLength = AVAudioFrameCount(n)
+            mix.withUnsafeBufferPointer { src in buf.floatChannelData![0].update(from: src.baseAddress! + at, count: n) }
+            try file.write(from: buf)
+            at += n
+        }
+    } catch { fail("Couldn't write the narration: \(error)") }
+
+    // Put the video and the narration together without re-encoding the video.
+    let comp = AVMutableComposition()
+    let range = CMTimeRange(start: .zero, duration: duration)
+    let audioAsset = AVURLAsset(url: audioURL)
+    guard let audioTrack = try? await audioAsset.loadTracks(withMediaType: .audio).first,
+          let audioDuration = try? await audioAsset.load(.duration),
+          let v = comp.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+          let a = comp.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+        fail("Couldn't set up the mix.")
+    }
+    do {
+        try v.insertTimeRange(range, of: videoTrack, at: .zero)
+        try a.insertTimeRange(CMTimeRange(start: .zero, duration: min(duration, audioDuration)), of: audioTrack, at: .zero)
+    } catch { fail("Couldn't build the mix: \(error)") }
+    let out = tmp.appendingPathComponent("out.mp4")
+    guard let export = AVAssetExportSession(asset: comp, presetName: AVAssetExportPresetPassthrough) else { fail("No exporter.") }
+    do { try await export.export(to: out, as: .mp4) } catch { fail("Export failed: \(error.localizedDescription)") }
+    _ = try? FileManager.default.replaceItemAt(video, withItemAt: out)
+    print("Added narration to \(video.path)")
+}
+
 // MARK: Main
 
 let args = CommandLine.arguments
-guard args.count >= 3 else { fail("usage: tour-video record <work> <Cue binary> | render <work> <out.mp4> [<out.gif> <start> <end>] [--icon <png>]") }
+guard args.count >= 3 else { fail("usage: tour-video record <work> <Cue binary> | render <work> <out.mp4> [<out.gif> <start> <end>] [--icon <png>] | narrate <video.mp4> <voiceover.txt> [--voice <name>]") }
+if args[1] == "narrate" {
+    guard args.count >= 4 else { fail("usage: tour-video narrate <video.mp4> <voiceover.txt> [--voice <name>]") }
+    let voice = args.firstIndex(of: "--voice").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+    await narrate(video: URL(fileURLWithPath: args[2]), script: URL(fileURLWithPath: args[3]), voice: voice)
+    exit(0)
+}
 let work = URL(fileURLWithPath: args[2], isDirectory: true)
 switch args[1] {
 case "record":
